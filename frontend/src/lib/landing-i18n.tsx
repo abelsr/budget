@@ -21,6 +21,7 @@ export const es = {
     features: "Características",
     how: "Cómo funciona",
     privacy: "Privacidad",
+    deploy: "Desplegar",
     policy: "Aviso de privacidad",
     login: "Entrar",
     cta: "Crear cuenta",
@@ -103,6 +104,35 @@ export const es = {
       "Sin telemetría, sin anuncios, sin terceros",
     ],
   },
+  deploy: {
+    kicker: "Despliega tu instancia",
+    title: "Tu propio budget en cuatro pasos",
+    subtitle:
+      "Todo corre con Docker Compose en tu servidor. Traefik se encarga del HTTPS y solo abre un puerto.",
+    requirements: ["Docker Compose 2.24+", "Un dominio propio", "Puerto 443 abierto"],
+    copy: "Copiar",
+    copied: "Copiado",
+    guide: "Guía completa de despliegue",
+    after: "Después: backups nocturnos, monitoreo y actualizaciones. Todo viene en la guía.",
+    steps: [
+      {
+        title: "Descarga el proyecto",
+        desc: "En un servidor Linux con Docker y tu dominio apuntando a él.",
+      },
+      {
+        title: "Genera tus secretos",
+        desc: "No hay contraseñas por defecto: cada instancia tiene las suyas.",
+      },
+      {
+        title: "Activa HTTPS con Traefik",
+        desc: "Certificado de Let's Encrypt automático, un solo puerto público.",
+      },
+      {
+        title: "Revisa y despliega",
+        desc: "El preflight valida tu configuración antes de arrancar.",
+      },
+    ],
+  },
   cta: {
     title: "Toma el control hoy",
     subtitle: "Gratis, self-hosted y hecho para tu familia.",
@@ -122,6 +152,7 @@ export const en: Dict = {
     features: "Features",
     how: "How it works",
     privacy: "Privacy",
+    deploy: "Deploy",
     policy: "Privacy policy",
     login: "Log in",
     cta: "Create account",
@@ -202,6 +233,35 @@ export const en: Dict = {
       "PostgreSQL for your finances, MinIO for your receipts",
       "Backups with a single script, verified end to end",
       "No telemetry, no ads, no third parties",
+    ],
+  },
+  deploy: {
+    kicker: "Deploy your instance",
+    title: "Your own budget in four steps",
+    subtitle:
+      "Everything runs with Docker Compose on your server. Traefik handles HTTPS and opens a single port.",
+    requirements: ["Docker Compose 2.24+", "A domain of your own", "Port 443 open"],
+    copy: "Copy",
+    copied: "Copied",
+    guide: "Full deployment guide",
+    after: "Next: nightly backups, monitoring and upgrades. It's all in the guide.",
+    steps: [
+      {
+        title: "Get the project",
+        desc: "On a Linux server with Docker and your domain pointing at it.",
+      },
+      {
+        title: "Generate your secrets",
+        desc: "There are no default passwords: every instance has its own.",
+      },
+      {
+        title: "Turn on HTTPS with Traefik",
+        desc: "Automatic Let's Encrypt certificate, a single public port.",
+      },
+      {
+        title: "Check and deploy",
+        desc: "The preflight validates your configuration before starting.",
+      },
     ],
   },
   cta: {

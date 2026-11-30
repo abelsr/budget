@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router-dom"
 import {
   ArrowRight,
+  BookOpen,
   Check,
+  Copy,
   Database,
   Globe,
   PieChart,
@@ -24,7 +27,7 @@ import { springAppear } from "@/lib/springs"
  * Landing pública de budget. Sin sesión, sin app shell.
  *
  * Estructura: hero (texto + vista previa del producto sobre luz ambiental) →
- * características → cómo funciona → privacidad → CTA → footer. Todo vive en
+ * características → cómo funciona → privacidad → despliegue → CTA → footer. Todo vive en
  * los tokens del tema; la única superficie con gradiente de marca es la
  * tarjeta del CTA, que reutiliza `.hero-card` de la app.
  */
@@ -33,6 +36,7 @@ const NAV_ANCHORS = [
   { key: "features", href: "#caracteristicas" },
   { key: "how", href: "#como-funciona" },
   { key: "privacy", href: "#privacidad" },
+  { key: "deploy", href: "#desplegar" },
 ] as const
 
 function LangToggle() {
@@ -381,6 +385,234 @@ function Privacy() {
   )
 }
 
+const DEPLOY_GUIDE_URL = "https://github.com/abelsr/budget/blob/main/docs/deploy.md"
+
+/**
+ * Comandos de cada paso del despliegue. Son iguales en ES y EN (código), así
+ * que viven aquí y no en el diccionario; el orden coincide con `t.deploy.steps`.
+ * `shell` se muestra con prompt `$`; `env` es contenido del archivo .env.
+ * Las líneas que empiezan con `#` son comentarios y no se copian.
+ */
+const DEPLOY_SNIPPETS: { file: string; kind: "shell" | "env"; lines: string[] }[] = [
+  {
+    file: "terminal",
+    kind: "shell",
+    lines: [
+      "git clone https://github.com/abelsr/budget.git",
+      "cd budget && cp .env.example .env",
+    ],
+  },
+  {
+    file: ".env",
+    kind: "env",
+    lines: [
+      "# openssl rand -hex 32",
+      "JWT_SECRET=…",
+      "POSTGRES_PASSWORD=…",
+      "MINIO_ROOT_USER=budget",
+      "MINIO_ROOT_PASSWORD=…",
+    ],
+  },
+  {
+    file: ".env",
+    kind: "env",
+    lines: [
+      "COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml",
+      "DOMAIN=budget.example.com",
+      "ACME_EMAIL=you@example.com",
+      'CORS_ORIGINS=["https://budget.example.com"]',
+      "SESSION_COOKIE_SECURE=true",
+    ],
+  },
+  {
+    file: "terminal",
+    kind: "shell",
+    lines: [
+      "scripts/preflight.sh",
+      "docker compose up -d --build --wait",
+      "# → https://budget.example.com",
+    ],
+  },
+]
+
+function CopyButton({ text, label, doneLabel }: { text: string; label: string; doneLabel: string }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      /* Portapapeles bloqueado (http o permisos): el texto sigue seleccionable. */
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+    >
+      {copied ? <Check size={13} className="text-income" /> : <Copy size={13} />}
+      <span aria-live="polite">{copied ? doneLabel : label}</span>
+    </button>
+  )
+}
+
+function Deploy() {
+  const { t } = useLandingI18n()
+  const [active, setActive] = useState(0)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const snippet = DEPLOY_SNIPPETS[active]
+  const copyText = snippet.lines.filter((line) => !line.startsWith("#")).join("\n")
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const last = DEPLOY_SNIPPETS.length - 1
+    const next =
+      event.key === "ArrowDown" || event.key === "ArrowRight"
+        ? active === last ? 0 : active + 1
+        : event.key === "ArrowUp" || event.key === "ArrowLeft"
+          ? active === 0 ? last : active - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null
+    if (next === null) return
+    event.preventDefault()
+    setActive(next)
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <section id="desplegar" className="scroll-mt-20 border-t border-border/60 pb-24">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 lg:pt-24">
+        <SectionIntro kicker={t.deploy.kicker} title={t.deploy.title} subtitle={t.deploy.subtitle} />
+
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {t.deploy.requirements.map((item) => (
+            <li
+              key={item}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground"
+            >
+              <Check size={12} strokeWidth={3} className="text-income" />
+              {item}
+            </li>
+          ))}
+        </ul>
+
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={springAppear}
+          className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
+        >
+          <div role="tablist" aria-orientation="vertical" aria-label={t.deploy.kicker} className="flex flex-col gap-2">
+            {t.deploy.steps.map((step, i) => {
+              const selected = i === active
+              return (
+                <button
+                  key={step.title}
+                  ref={(el) => {
+                    tabs.current[i] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`deploy-tab-${i}`}
+                  aria-selected={selected}
+                  aria-controls="deploy-panel"
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActive(i)}
+                  onKeyDown={onKeyDown}
+                  className={`pressable flex items-start gap-4 rounded-[1.25rem] border p-4 text-left transition-colors sm:p-5 ${
+                    selected
+                      ? "card-sheen border-primary/40 bg-card"
+                      : "border-transparent hover:bg-card/60"
+                  }`}
+                >
+                  <span
+                    className={`tnum flex size-9 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold ${
+                      selected ? "bg-brand text-white" : "bg-secondary text-muted-foreground"
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[16px] font-semibold tracking-[-0.01em]">{step.title}</span>
+                    <span className="mt-1 block text-[14px] leading-relaxed text-muted-foreground">{step.desc}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <div
+              role="tabpanel"
+              id="deploy-panel"
+              aria-labelledby={`deploy-tab-${active}`}
+              className="dark flex min-h-64 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] text-foreground shadow-2xl"
+            >
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="ml-3 font-mono text-[12px] text-muted-foreground">{snippet.file}</span>
+                <CopyButton key={active} text={copyText} label={t.deploy.copy} doneLabel={t.deploy.copied} />
+              </div>
+              <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed">
+                {snippet.lines.map((line) => (
+                  <motion.div
+                    key={`${active}-${line}`}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={springAppear}
+                    className="whitespace-pre"
+                  >
+                    {line.startsWith("#") ? (
+                      <span className="text-muted-foreground">{line}</span>
+                    ) : snippet.kind === "shell" ? (
+                      <>
+                        <span className="text-income select-none">$ </span>
+                        {line}
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-primary">{line.slice(0, line.indexOf("="))}</span>
+                        <span className="text-muted-foreground">=</span>
+                        {line.slice(line.indexOf("=") + 1)}
+                      </>
+                    )}
+                  </motion.div>
+                ))}
+              </pre>
+            </div>
+
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{t.deploy.after}</p>
+              <a
+                href={DEPLOY_GUIDE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="pressable inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-[14px] font-semibold transition-colors hover:bg-secondary"
+              >
+                <BookOpen size={16} />
+                {t.deploy.guide}
+                <ArrowRight size={15} />
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  )
+}
+
 function CtaBand() {
   const { t } = useLandingI18n()
   return (
@@ -453,6 +685,7 @@ export function LandingPage() {
         <Features />
         <HowItWorks />
         <Privacy />
+        <Deploy />
         <CtaBand />
       </main>
       <Footer />
