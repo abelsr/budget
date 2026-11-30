@@ -30,6 +30,7 @@ import type {
   InstalmentPlan,
   Transaction,
 } from "@/lib/types"
+import { newId } from "@/lib/id"
 
 /**
  * Capa de datos: hooks de TanStack Query contra el backend FastAPI
@@ -365,7 +366,7 @@ export function useAddTransaction() {
   return useMutation({
     mutationFn: async (input: (NewTransaction | NewTransfer | NewSplitTransaction) & { offlineEligible?: boolean }) => {
       const { offlineEligible = true, ...payload } = input
-      const offlinePayload = { ...payload, clientId: crypto.randomUUID() }
+      const offlinePayload = { ...payload, clientId: newId() }
       if (!("repeat" in payload && payload.repeat) && offlineEligible && !navigator.onLine) return queue(offlinePayload as Parameters<typeof queue>[0])
       try {
         return await apiFetch<Transaction>("/transactions", {
