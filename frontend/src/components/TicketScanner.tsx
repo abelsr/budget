@@ -36,12 +36,29 @@ import { springAppear } from "@/lib/springs"
 export function TicketScannerButton({
   variant = "banner",
 }: {
-  variant?: "banner" | "nav"
+  variant?: "banner" | "nav" | "action" | "icon"
 }) {
   const [open, setOpen] = useState(false)
   return (
     <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-      {variant === "banner" ? (
+      {variant === "action" ? (
+        <DrawerTrigger
+          render={
+            <button type="button" className="quick-action pressable">
+              <ScanLine size={20} aria-hidden="true" />
+              <span>Escanear</span>
+            </button>
+          }
+        />
+      ) : variant === "icon" ? (
+        <DrawerTrigger
+          render={
+            <button type="button" aria-label="Escanear ticket con IA" className="icon-chip pressable">
+              <ScanLine size={18} aria-hidden="true" />
+            </button>
+          }
+        />
+      ) : variant === "banner" ? (
         <DrawerTrigger
           render={
             <button className="scanner-banner pressable relative flex min-h-40 w-full items-end overflow-hidden rounded-3xl border border-border bg-card p-5 text-left shadow-sm">
@@ -52,7 +69,7 @@ export function TicketScannerButton({
                 <span />
               </span>
               <span className="relative min-w-0 flex-1 pr-16">
-                <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/25">
+                <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-brand text-white shadow-md shadow-brand/25">
                   <ScanLine size={20} />
                 </span>
                 <span className="block text-[17px] font-semibold tracking-tight">
@@ -62,7 +79,7 @@ export function TicketScannerButton({
                   Obtén los datos de tu compra en segundos.
                 </span>
               </span>
-              <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white">
                 <Sparkles size={16} />
               </span>
             </button>
@@ -295,7 +312,14 @@ function CameraStep({
     }
 
     openCamera()
-    return () => streamRef.current?.getTracks().forEach((track) => track.stop())
+    return () => {
+      // Marca la apertura como cancelada: si getUserMedia resuelve después de
+      // cerrar, `openCamera` detiene ese stream tardío en vez de dejar la
+      // cámara encendida.
+      cancelled = true
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
   }, [])
 
   function capture() {

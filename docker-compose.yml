@@ -4,7 +4,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: budget
-      POSTGRES_PASSWORD: budget
+      # Obligatoria y sin valor por defecto. Solo se aplica al crear el volumen
+      # por primera vez; cambiarla después requiere ALTER USER (docs/deploy.md).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see .env.example)}
       POSTGRES_DB: budget
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -43,7 +45,8 @@ services:
     volumes:
       - minio_data:/data
     ports:
-      - "127.0.0.1:9001:9001"
+      # Consola de MinIO: solo localhost (túnel SSH si la necesitas en el servidor).
+      - "${MINIO_CONSOLE_PUBLISH:-127.0.0.1:9001}:9001"
     healthcheck:
       # La imagen no trae curl; `mc ready local` es un proceso real (no un
       # simple TCP/HTTP 200) y es el probe que recomienda upstream.
@@ -56,7 +59,7 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://budget:budget@db:5432/budget
+      DATABASE_URL: postgresql+psycopg://budget:${POSTGRES_PASSWORD}@db:5432/budget
       # production activa el fail fast de app/config.py: sin un JWT_SECRET
       # fuerte (>= 32 bytes) y sin credenciales MinIO propias el contenedor
       # no arranca.
@@ -68,6 +71,8 @@ services:
       AUTH_LOGIN_WINDOW_SECONDS: ${AUTH_LOGIN_WINDOW_SECONDS:-60}
       AUTH_JOIN_LIMIT: ${AUTH_JOIN_LIMIT:-10}
       AUTH_JOIN_WINDOW_SECONDS: ${AUTH_JOIN_WINDOW_SECONDS:-60}
+      AUTH_REFRESH_LIMIT: ${AUTH_REFRESH_LIMIT:-60}
+      AUTH_REFRESH_WINDOW_SECONDS: ${AUTH_REFRESH_WINDOW_SECONDS:-60}
       TICKET_SCAN_LIMIT: ${TICKET_SCAN_LIMIT:-10}
       TICKET_SCAN_WINDOW_SECONDS: ${TICKET_SCAN_WINDOW_SECONDS:-3600}
       MAX_MEMBERS_PER_HOUSEHOLD: ${MAX_MEMBERS_PER_HOUSEHOLD:-10}
@@ -84,6 +89,10 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required (see .env.example)}
       MINIO_BUCKET: attachments
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # uvicorn confía en X-Forwarded-For/-Proto de estas IPs (entrypoint.sh)
+      # para que el rate limit vea la IP real del cliente detrás de nginx. El
+      # backend no debe ser alcanzable desde fuera de la red de compose.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
     depends_on:
       db:
         condition: service_healthy
@@ -105,8 +114,8 @@ services:
     ports:
       # Bound to localhost: the frontend reaches the backend through the
       # compose network (nginx.conf proxies /api to backend:8000), not the
-      # published host port.
-      - "127.0.0.1:8000:8000"
+      # published host port. En producción puedes quitarlo por completo.
+      - "${BACKEND_PUBLISH:-127.0.0.1:8000}:8000"
 
   frontend:
     build: ./frontend
@@ -123,7 +132,9 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      - "8081:8080"
+      # Detrás de un proxy inverso con HTTPS en el mismo host usa
+      # FRONTEND_PUBLISH=127.0.0.1:8081 para no exponer HTTP plano.
+      - "${FRONTEND_PUBLISH:-8081}:8080"
 
   uptime-kuma:
     profiles: [monitoring]
@@ -132,7 +143,7 @@ services:
     volumes:
       - uptime_kuma_data:/app/data
     ports:
-      - "127.0.0.1:3001:3001"
+      - "${UPTIME_KUMA_PUBLISH:-127.0.0.1:3001}:3001"
 
 volumes:
   pgdata:

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react"
 import { CalendarDays, ChevronDown, FileText, Paperclip, Plus, Repeat, X } from "lucide-react"
 import { motion } from "motion/react"
 
@@ -9,7 +9,6 @@ import {
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/components/ui/drawer"
 import { CategoryIcon } from "@/components/CategoryIcon"
 import {
@@ -19,6 +18,7 @@ import {
   useDeleteTransaction,
   useUploadAttachment,
 } from "@/lib/queries"
+import { currentFocusedElement, returnFocusTo } from "@/lib/focus"
 import { springIndicator } from "@/lib/springs"
 import { parseAmount, toISODate } from "@/lib/format"
 import { useSnackbar } from "@/components/ui/snackbar"
@@ -37,48 +37,74 @@ const repeatOptions: { value: Frequency | null; label: string }[] = [
  * Objetivo: <10 segundos. Monto → categoría → guardar.
  * Cuenta precargada con la más usada (débito), fecha = hoy.
  */
-export function AddTransactionButton() {
-  const [open, setOpen] = useState(false)
+const QuickAddContext = createContext<(type?: TransactionType) => void>(() => {})
+
+/** Opens the quick-entry sheet, optionally preset to a movement type. */
+export function useQuickAdd() {
+  return useContext(QuickAddContext)
+}
+
+/**
+ * Owns the single quick-entry drawer for the whole app shell. Renders the
+ * mobile FAB and lets any descendant open the sheet through `useQuickAdd()`;
+ * the desktop trigger is `QuickAddButton`, placed inside the app header.
+ */
+/** Desktop "Registrar" button; lives in the app header, not floating over it. */
+export function QuickAddButton() {
+  const openQuickAdd = useQuickAdd()
   return (
-    <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-      <DrawerTrigger
-        render={
-          <button
-            aria-label="Registrar movimiento"
-            className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 md:hidden"
-          >
-            <Plus size={28} strokeWidth={2.5} />
-          </button>
-        }
-      />
-      <DrawerTrigger
-        render={
-          <button
-            aria-label="Registrar movimiento"
-            className="pressable fixed top-3 right-8 z-50 hidden items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary-strong md:flex"
-          >
-            <Plus size={15} strokeWidth={2.5} />
-            + Registrar
-          </button>
-        }
-      />
-      <DrawerContent className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
-        {open && <AddTransactionForm onDone={() => setOpen(false)} />}
-      </DrawerContent>
-    </Drawer>
+    <button
+      type="button"
+      onClick={() => openQuickAdd()}
+      className="pressable flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-strong"
+    >
+      <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+      Registrar
+    </button>
   )
 }
 
-function AddTransactionForm({ onDone }: { onDone: () => void }) {
+export function QuickAddProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [type, setType] = useState<TransactionType>("expense")
+  // Quien abrió el sheet (FAB, botón "Registrar", acceso rápido…): recibe el
+  // foco de vuelta al cerrar, también con Escape.
+  const openerRef = useRef<HTMLElement | null>(null)
+  const openSheet = useCallback((nextType: TransactionType = "expense") => {
+    openerRef.current = currentFocusedElement()
+    setType(nextType)
+    setOpen(true)
+  }, [])
+  return (
+    <QuickAddContext.Provider value={openSheet}>
+      {children}
+      <button
+        type="button"
+        onClick={() => openSheet()}
+        aria-label="Registrar movimiento"
+        className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 md:hidden"
+      >
+        <Plus size={28} strokeWidth={2.5} />
+      </button>
+      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+        <DrawerContent finalFocus={returnFocusTo(openerRef)} className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
+          {open && <AddTransactionForm key={type} initialType={type} onDone={() => setOpen(false)} />}
+        </DrawerContent>
+      </Drawer>
+    </QuickAddContext.Provider>
+  )
+}
+
+function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () => void; initialType?: TransactionType }) {
   const { data: accounts = [] } = useAccounts()
   const { data: categories = [] } = useCategories()
   const addTransaction = useAddTransaction()
   const deleteTransaction = useDeleteTransaction()
   const showSnackbar = useSnackbar()
-  const { discard } = useOffline()
+  const { undoQueued } = useOffline()
   const uploadAttachment = useUploadAttachment()
 
-  const [type, setType] = useState<TransactionType>("expense")
+  const [type, setType] = useState<TransactionType>(initialType)
   const [amountText, setAmountText] = useState("")
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [splitMode, setSplitMode] = useState(false)
@@ -120,13 +146,17 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
   const isSaving = addTransaction.isPending || uploadAttachment.isPending
 
   // "Deshacer" tras el registro rápido: descarta del outbox si quedó sin
-  // sincronizar, o borra la fila si ya está en el servidor. Con "repetir"
+  // sincronizar (y borra la copia del servidor si la flush ya la envió), o
+  // borra la fila si se guardó directo en el servidor. Con "repetir"
   // no se ofrece: la regla recurrente quedaría huérfana.
   function announceCreated(created: Transaction, repeatValue: Frequency | null) {
     if (repeatValue) return
     const undo = () => {
       if (created.id.startsWith("pending:")) {
-        void discard(created.id.slice("pending:".length))
+        void undoQueued(created.id.slice("pending:".length)).catch((error: unknown) => {
+          console.error("No se pudo deshacer el movimiento:", error)
+          showSnackbar({ message: "No se pudo deshacer el movimiento" })
+        })
       } else {
         deleteTransaction.mutate(created.id)
       }
@@ -211,7 +241,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
                 <motion.span
                   layoutId="tx-type"
                   transition={springIndicator}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                  className="absolute inset-0 rounded-lg segment-thumb"
                 />
               )}
               <span
@@ -234,7 +264,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
                 placeholder="0.00"
                 value={amountText}
                 onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,]/g, ""))}
-                className="tnum w-56 bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="tnum w-56 bg-transparent text-center text-5xl font-bold tracking-tight caret-primary outline-none placeholder:text-muted-foreground/40"
                 aria-label="Monto"
               />
             </div>
@@ -254,7 +284,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
                 setCategoryId(null)
                 if (!splitMode) setSplits([{ categoryId: "", amountText: "" }, { categoryId: "", amountText: "" }])
               }}
-              className={`pressable rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+              className={`pressable rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-brand text-white" : "bg-secondary text-secondary-foreground"}`}
             >
               Dividir por categorías
             </button>
@@ -282,7 +312,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
                   className="size-7 shrink-0"
                 />
               ) : (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">?</span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/8 text-muted-foreground">?</span>
               )}
               <select
                 id="transaction-category"
@@ -368,7 +398,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
             />
           </div>
 
-          {type !== "transfer" && !splitMode && <details className="rounded-xl border border-border bg-secondary/40 px-3">
+          {type !== "transfer" && !splitMode && <details className="rounded-xl border border-border bg-card px-3">
             <summary className="flex h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-muted-foreground">
               <Repeat size={15} aria-hidden="true" />
               Opciones adicionales
@@ -385,7 +415,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
               aria-pressed={repeat === option.value}
               className={`pressable flex-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
                 repeat === option.value
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-brand text-white"
                   : "bg-secondary text-secondary-foreground"
               }`}
             >

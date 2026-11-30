@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { AlertTriangle, CheckCircle2, Landmark } from "lucide-react"
 
-import { formatMoney } from "@/lib/format"
+import { formatMoney, toISODate } from "@/lib/format"
 import type { Account } from "@/lib/types"
 import {
   useCompleteReconciliation,
@@ -13,7 +13,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 
 export function ReconciliationSheet({ account, open, onOpenChange }: { account: Account; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [statementDate, setStatementDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [statementDate, setStatementDate] = useState(() => toISODate(new Date()))
   const [statementBalance, setStatementBalance] = useState("")
   const create = useCreateReconciliation()
   const detail = useReconciliation(account.id, sessionId)
@@ -69,7 +69,7 @@ export function ReconciliationSheet({ account, open, onOpenChange }: { account: 
         </ul>
       </div>}
       <DrawerFooter>
-        {!session ? <button type="button" onClick={start} disabled={!statementDate || !statementBalance || create.isPending} className="pressable h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{create.isPending ? "Iniciando..." : "Iniciar conciliación"}</button> : session.status === "open" ? <button type="button" onClick={finish} disabled={session.difference !== 0 || complete.isPending} className="pressable flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><CheckCircle2 size={17} />Completar conciliación</button> : <button type="button" onClick={() => onOpenChange(false)} className="pressable h-11 rounded-xl bg-secondary px-4 text-sm font-semibold">Cerrar</button>}
+        {!session ? <button type="button" onClick={start} disabled={!statementDate || !statementBalance || create.isPending} className="pressable h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50">{create.isPending ? "Iniciando..." : "Iniciar conciliación"}</button> : session.status === "open" ? <button type="button" onClick={finish} disabled={session.difference !== 0 || complete.isPending} className="pressable flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50"><CheckCircle2 size={17} />Completar conciliación</button> : <button type="button" onClick={() => onOpenChange(false)} className="pressable h-11 rounded-xl bg-secondary px-4 text-sm font-semibold">Cerrar</button>}
       </DrawerFooter>
     </DrawerContent>
   </Drawer>

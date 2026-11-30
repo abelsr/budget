@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { AlertCircle, ArrowLeftRight, CloudUpload, Paperclip, Repeat, RotateCcw, Split, Trash2 } from "lucide-react"
 
 import { formatMoney, formatShortDate } from "@/lib/format"
@@ -37,6 +37,7 @@ export function TransactionItem({
   hideAmount?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const rowRef = useRef<HTMLLIElement>(null)
   const [syncBusy, setSyncBusy] = useState(false)
   const { retry, discard } = useOffline()
   // Una fila offline se identifica por `pending:<clientId>`; el resto de la UI
@@ -69,11 +70,18 @@ export function TransactionItem({
   return (
     <>
       <li
+        ref={rowRef}
         className={`pressable flex cursor-pointer items-center gap-3 px-4 py-3 ${
-          ledger ? "md:grid md:grid-cols-[minmax(0,1fr)_10rem_auto] md:gap-4" : ""
+          ledger ? "md:grid md:grid-cols-[2.5rem_minmax(0,1fr)_10rem_auto] md:gap-4" : ""
         }`}
         role="button"
+        tabIndex={0}
         onClick={() => !transaction.syncStatus && !syncBusy && setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
+          event.preventDefault()
+          if (!transaction.syncStatus && !syncBusy) setOpen(true)
+        }}
       >
         {brand ? (
           <BrandMedallion brand={brand} className="size-10 shrink-0" />
@@ -89,7 +97,7 @@ export function TransactionItem({
               {meta}
               {ledger && (
                 <>
-                  {meta && <span aria-hidden="true"> · </span>}
+                  {meta && <span aria-hidden="true" className="md:hidden"> · </span>}
                   <span className="md:hidden">{account?.name ?? "—"}</span>
                 </>
               )}
@@ -159,7 +167,7 @@ export function TransactionItem({
           {hideAmount ? "••••••" : <>{isTransfer ? (isInflow ? "+" : "−") : isIncome ? "+" : "−"}{formatMoney(transaction.amount)}</>}
         </span>
       </li>
-      {!transaction.syncStatus && <TransactionDetailSheet open={open} onOpenChange={setOpen} transaction={transaction} category={category} account={account} member={member} />}
+      {!transaction.syncStatus && <TransactionDetailSheet open={open} onOpenChange={setOpen} returnFocusRef={rowRef} transaction={transaction} category={category} account={account} member={member} />}
     </>
   )
 }

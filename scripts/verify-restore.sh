@@ -25,6 +25,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
+cd "$PROJECT_ROOT"  # cron runs from $HOME; docker compose needs the project dir (and its .env)
 PG_IMAGE="${PG_IMAGE:-postgres:17-alpine}"
 
 log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }

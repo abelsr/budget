@@ -317,3 +317,43 @@ def test_logout_clears_cookie_and_revokes(client):
     assert client.get("/auth/me", headers=_headers(token)).status_code == 401
     client.cookies.set(settings.session_cookie_name, token)
     assert client.get("/auth/me").status_code == 401
+
+
+def test_logout_revokes_only_current_session(client):
+    """Logout cierra solo este dispositivo: otras sesiones siguen vivas."""
+    first = _register(client)["accessToken"]
+    resp = client.post(
+        "/auth/login", json={"email": "ana@example.com", "password": "password123"}
+    )
+    second = resp.json()["accessToken"]
+    client.cookies.clear()
+    resp = client.post("/auth/logout", headers=_headers(first))
+    assert resp.status_code == 204
+    client.cookies.clear()
+    assert client.get("/auth/me", headers=_headers(first)).status_code == 401
+    assert client.get("/auth/me", headers=_headers(second)).status_code == 200
+    assert client.post("/auth/refresh", json={"accessToken": second}).status_code == 200
+
+
+def test_refresh_has_its_own_rate_limit_bucket(client, monkeypatch):
+    """Los refresh periódicos no consumen el presupuesto de login."""
+    monkeypatch.setattr(settings, "auth_login_limit", 2)
+    monkeypatch.setattr(settings, "auth_refresh_limit", 50)
+    token = _register(client)["accessToken"]
+    client.cookies.clear()
+    for _ in range(5):
+        resp = client.post("/auth/refresh", json={"accessToken": token})
+        assert resp.status_code == 200, resp.text
+        token = resp.json()["accessToken"]
+        client.cookies.clear()
+    resp = client.post(
+        "/auth/login", json={"email": "ana@example.com", "password": "password123"}
+    )
+    assert resp.status_code == 200
+
+
+def test_refresh_limit_is_enforced(client, monkeypatch):
+    monkeypatch.setattr(settings, "auth_refresh_limit", 2)
+    for _ in range(2):
+        assert client.post("/auth/refresh", json={"accessToken": "x"}).status_code == 401
+    assert client.post("/auth/refresh", json={"accessToken": "x"}).status_code == 429

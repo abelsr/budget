@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     auth_login_window_seconds: int = Field(default=60, gt=0)
     auth_join_limit: int = Field(default=10, gt=0)
     auth_join_window_seconds: int = Field(default=60, gt=0)
+    #: /auth/refresh tiene su propio bucket: el SPA renueva cada ~15 min (y
+    #: varias pestañas lo hacen en paralelo), no debe gastar el de login.
+    auth_refresh_limit: int = Field(default=60, gt=0)
+    auth_refresh_window_seconds: int = Field(default=60, gt=0)
     ticket_scan_limit: int = Field(default=10, gt=0)
     ticket_scan_window_seconds: int = Field(default=3600, gt=0)
 
@@ -90,6 +94,18 @@ class Settings(BaseSettings):
                 "credentials (minioadmin) in production. Set unique values."
             )
         return self
+
+    def startup_warnings(self) -> list[str]:
+        """Configuración insegura pero válida: se avisa en el log, no se
+        bloquea el arranque (el Docker local sobre HTTP plano usa production)."""
+        warnings: list[str] = []
+        if self.app_env.lower() == "production" and not self.session_cookie_secure:
+            warnings.append(
+                "APP_ENV=production with SESSION_COOKIE_SECURE=false: the session "
+                "cookie is sent over plain HTTP and can be intercepted. Set "
+                "SESSION_COOKIE_SECURE=true when serving the app over HTTPS."
+            )
+        return warnings
 
 
 settings = Settings()

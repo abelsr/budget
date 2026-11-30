@@ -181,7 +181,7 @@ export function HouseholdMembersSheet({ open, onOpenChange }: HouseholdMembersSh
                       <h2 id="invite-title" className="text-[14px] font-semibold">Invitar al hogar</h2>
                       <p className="mt-0.5 text-[12px] text-muted-foreground">El link es válido por 7 días y para una persona.</p>
                     </div>
-                    {!showInvite && <button type="button" onClick={() => { setFeedback(null); setShowInvite(true) }} className="pressable inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-[13px] font-semibold text-primary-foreground"><UserPlus size={15} aria-hidden="true" />Invitar</button>}
+                    {!showInvite && <button type="button" onClick={() => { setFeedback(null); setShowInvite(true) }} className="pressable inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-[13px] font-semibold text-white"><UserPlus size={15} aria-hidden="true" />Invitar</button>}
                   </div>
                   {showInvite && <div className="mt-3"><InviteLink autoGenerate onGenerated={() => setFeedback({ type: "success", text: "Link de invitación generado." })} /></div>}
                 </section>

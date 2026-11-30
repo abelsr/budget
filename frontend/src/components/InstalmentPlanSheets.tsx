@@ -12,7 +12,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApiError } from "@/lib/api"
 import { addMonthsClamped } from "@/lib/datetime"
-import { formatMoney } from "@/lib/format"
+import { formatMoney, toISODate } from "@/lib/format"
 import {
   useAccounts,
   useCancelInstalmentPlan,
@@ -163,7 +163,7 @@ function CreateForm({
               id="msi-first-due"
               type="date"
               value={firstDueDate}
-              min={new Date().toISOString().slice(0, 10)}
+              min={toISODate(new Date())}
               onChange={(event) => setFirstDueDate(event.target.value)}
               className="tnum w-full rounded-xl bg-secondary px-4 py-2.5 text-[15px] outline-none"
             />

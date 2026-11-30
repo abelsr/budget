@@ -224,7 +224,7 @@ function ProfileForm({
         {formError && <p role="alert" className="rounded-xl bg-expense/10 px-3 py-2 text-[13px] text-expense">{formError}</p>}
         {success && <p role="status" className="rounded-xl bg-income/10 px-3 py-2 text-[13px] text-income">{success}</p>}
       </div>
-      <div className="shrink-0 p-5 pt-3"><button type="submit" disabled={busy} className="pressable w-full rounded-xl bg-primary px-4 py-3 text-[14px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? "Guardando…" : "Guardar cambios"}</button></div>
+      <div className="shrink-0 p-5 pt-3"><button type="submit" disabled={busy} className="pressable w-full rounded-xl bg-brand px-4 py-3 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Guardando…" : "Guardar cambios"}</button></div>
     </form>
   )
 }
@@ -275,7 +275,7 @@ function PasswordForm({
       {error && <p role="alert" className="rounded-xl bg-expense/10 px-3 py-2 text-[13px] text-expense">{error}</p>}
       {success && <p role="status" className="rounded-xl bg-income/10 px-3 py-2 text-[13px] text-income">Contraseña actualizada.</p>}
     </div>
-    <div className="shrink-0 p-5 pt-3"><button type="submit" disabled={busy} className="pressable w-full rounded-xl bg-primary px-4 py-3 text-[14px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? "Actualizando…" : "Actualizar contraseña"}</button></div>
+    <div className="shrink-0 p-5 pt-3"><button type="submit" disabled={busy} className="pressable w-full rounded-xl bg-brand px-4 py-3 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Actualizando…" : "Actualizar contraseña"}</button></div>
   </form>
 }
 

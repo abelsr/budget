@@ -130,7 +130,7 @@ export function AccountCard({
         type="button"
         onClick={onClick}
         aria-label={label}
-        className={`pressable relative overflow-hidden rounded-3xl p-5 text-left shadow-lg ${className ?? ""}`}
+        className={`pressable relative overflow-hidden rounded-[1.25rem] p-5 text-left shadow-lg ${className ?? ""}`}
         style={{ background: gradient }}
       >
         {content}
@@ -140,7 +140,7 @@ export function AccountCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl p-5 shadow-lg ${className ?? ""}`}
+      className={`relative overflow-hidden rounded-[1.25rem] p-5 shadow-lg ${className ?? ""}`}
       style={{ background: gradient }}
     >
       {content}

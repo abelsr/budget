@@ -18,6 +18,7 @@ from app.core.security import (
 )
 from app.core.rate_limit import client_ip, limiter
 from app.config import settings
+from app.core.uploads import IMAGE_CONTENT_TYPES, normalise_content_type
 from app.models import Account, Category, Household, Invitation, RefreshToken, User, new_id
 from app.schemas.auth import (
     ChangePasswordRequest,
@@ -29,6 +30,7 @@ from app.schemas.auth import (
     RegisterRequest,
     TokenResponse,
     UserResponse,
+    normalise_email,
 )
 from app.seed import DEFAULT_CATEGORIES
 from app.services import storage
@@ -75,8 +77,23 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
+def _users_matching_email(db: DbDep, email: str) -> list[User]:
+    """Usuarios cuyo correo coincide sin distinguir mayúsculas.
+
+    Las altas nuevas se guardan en minúsculas, pero puede haber filas
+    antiguas con mayúsculas (incluso dos que solo difieren en eso). La
+    coincidencia exacta va primero; luego las demás por antigüedad.
+    """
+    email = normalise_email(email)
+    users = db.scalars(
+        select(User).where(func.lower(User.email) == email).order_by(User.created_at, User.id)
+    ).all()
+    return sorted(users, key=lambda user: user.email != email)
+
+
 def _get_user_by_email(db: DbDep, email: str) -> User | None:
-    return db.scalar(select(User).where(User.email == email))
+    users = _users_matching_email(db, email)
+    return users[0] if users else None
 
 
 def _limit_register(request: Request) -> None:
@@ -92,6 +109,14 @@ def _limit_login(request: Request) -> None:
         f"login:{client_ip(request)}",
         settings.auth_login_limit,
         settings.auth_login_window_seconds,
+    )
+
+
+def _limit_refresh(request: Request) -> None:
+    limiter.check(
+        f"refresh:{client_ip(request)}",
+        settings.auth_refresh_limit,
+        settings.auth_refresh_window_seconds,
     )
 
 
@@ -148,8 +173,17 @@ def login(
     response: Response,
     _: Annotated[None, Depends(_limit_login)],
 ):
-    user = _get_user_by_email(db, body.email)
-    if user is None or not verify_password(body.password, user.hashed_password):
+    # Con filas antiguas que solo difieren en mayúsculas, entra la que
+    # corresponda a la contraseña (normalmente hay una sola candidata).
+    user = next(
+        (
+            candidate
+            for candidate in _users_matching_email(db, body.email)
+            if verify_password(body.password, candidate.hashed_password)
+        ),
+        None,
+    )
+    if user is None:
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
     token, jti = create_access_token(db, user.id)
     db.commit()
@@ -202,7 +236,9 @@ def logout(
 
     El SPA no puede eliminarla (httpOnly). Además revoca el jti del token
     vigente (el que autenticó la petición, por cookie o Bearer) para que ni el
-    refresh ni el token en vuelo sigan sirviendo tras cerrar sesión.
+    refresh ni el token en vuelo sigan sirviendo tras cerrar sesión. Solo esta
+    sesión: las de otros dispositivos siguen vivas (cambiar la contraseña sí
+    las revoca todas).
     """
     token = request.cookies.get(settings.session_cookie_name)
     auth_header = request.headers.get("Authorization", "")
@@ -211,9 +247,14 @@ def logout(
     if token:
         try:
             payload = decode_token_claims(token, verify_exp=False)
-            revoke_user_refresh_tokens(db, payload["sub"])
         except jwt.PyJWTError:
-            pass  # token caducado/revocado: nada que revocar
+            payload = None  # token inválido: nada que revocar
+        jti = payload.get("jti") if payload else None
+        if jti is not None and payload.get("sub") == current_user.id:
+            row = db.get(RefreshToken, jti)
+            if row is not None and row.revoked_at is None:
+                row.revoked_at = _now()
+                db.commit()
     response = Response(status_code=204)
     _clear_session_cookie(response)
     return response
@@ -244,7 +285,7 @@ def refresh(
     db: DbDep,
     request: Request,
     response: Response,
-    _: Annotated[None, Depends(_limit_login)],
+    _: Annotated[None, Depends(_limit_refresh)],
     body: Annotated[RefreshRequest, Body()] = RefreshRequest(),
 ):
     """Renames an expired-but-not-revoked access token.
@@ -293,7 +334,7 @@ async def upload_avatar(
     current_user: CurrentUserDep,
     file: Annotated[UploadFile, File(...)],
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
+    if normalise_content_type(file.content_type) not in IMAGE_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail="El archivo debe ser una imagen")
     max_source_size = 2 * 1024 * 1024
     source = await file.read(max_source_size + 1)

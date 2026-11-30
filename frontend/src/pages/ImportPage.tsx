@@ -12,6 +12,7 @@ import {
 import { motion } from "motion/react"
 
 import { ApiError } from "@/lib/api"
+import { parseUtcDateTime } from "@/lib/datetime"
 import { formatMoney, formatShortDate } from "@/lib/format"
 import {
   useAccounts,
@@ -114,7 +115,7 @@ export function ImportPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-6"
+      className="flex flex-col gap-5 pb-6"
     >
       <PageHeader title="Importar movimientos" back={() => navigate(-1)} />
 
@@ -183,8 +184,8 @@ export function ImportPage() {
 }
 
 function StepIndicator({ number, label, active, complete }: { number: number; label: string; active: boolean; complete: boolean }) {
-  return <li className={`flex items-center gap-2 rounded-xl px-2 py-2 text-[12px] font-medium ${active ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}>
-    <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] ${active || complete ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{complete ? <Check size={14} /> : number}</span>
+  return <li className={`flex items-center gap-2 rounded-xl px-2 py-2 text-[12px] font-medium ${active ? "bg-primary/10 text-primary-strong" : "text-muted-foreground"}`}>
+    <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] ${active || complete ? "bg-brand text-white" : "bg-secondary"}`}>{complete ? <Check size={14} /> : number}</span>
     <span className="truncate">{label}</span>
   </li>
 }
@@ -267,7 +268,7 @@ function ImportHistory({ batches, loading, error, onRetry, selectedBatchId, onSe
     if (selectedBatchId) setOpen(true)
   }, [selectedBatchId])
   const selected = selectedBatchId ?? batches[0]?.id ?? null
-  return <section><button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-1 text-left"><History size={17} /><span className="flex-1 text-[15px] font-semibold">Historial de importaciones</span><ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} /></button>{open && (error ? <RetryNotice message={`No se pudo cargar el historial. ${error}`} onRetry={onRetry} /> : <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(16rem,0.7fr)_minmax(0,1.3fr)]"><Card className="overflow-hidden">{loading ? <p className="p-4 text-[13px] text-muted-foreground">Cargando…</p> : batches.length === 0 ? <EmptyState icon={<History size={22} />} title="Sin importaciones" hint="Los lotes confirmados aparecerán aquí." /> : batches.map((batch) => <button key={batch.id} type="button" onClick={() => onSelect(batch.id)} className={`pressable w-full border-b border-border px-4 py-3 text-left last:border-0 ${selected === batch.id ? "bg-primary/5" : ""}`}><p className="truncate text-[14px] font-semibold">{batch.sourceFilename}</p><p className="mt-0.5 text-[12px] text-muted-foreground">{new Date(batch.createdAt).toLocaleDateString("es-MX")} · {batch.importedCount} importados</p></button>)}</Card><BatchDetail batchId={selected} /></div>)}</section>
+  return <section><button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-1 text-left"><History size={17} /><span className="flex-1 text-[15px] font-semibold">Historial de importaciones</span><ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} /></button>{open && (error ? <RetryNotice message={`No se pudo cargar el historial. ${error}`} onRetry={onRetry} /> : <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(16rem,0.7fr)_minmax(0,1.3fr)]"><Card className="overflow-hidden">{loading ? <p className="p-4 text-[13px] text-muted-foreground">Cargando…</p> : batches.length === 0 ? <EmptyState icon={<History size={22} />} title="Sin importaciones" hint="Los lotes confirmados aparecerán aquí." /> : batches.map((batch) => <button key={batch.id} type="button" onClick={() => onSelect(batch.id)} className={`pressable w-full border-b border-border px-4 py-3 text-left last:border-0 ${selected === batch.id ? "bg-primary/5" : ""}`}><p className="truncate text-[14px] font-semibold">{batch.sourceFilename}</p><p className="mt-0.5 text-[12px] text-muted-foreground">{parseUtcDateTime(batch.createdAt).toLocaleDateString("es-MX")} · {batch.importedCount} importados</p></button>)}</Card><BatchDetail batchId={selected} /></div>)}</section>
 }
 
 function BatchDetail({ batchId }: { batchId: string | null }) {

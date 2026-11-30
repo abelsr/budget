@@ -9,7 +9,7 @@ import { ChevronLeft } from "lucide-react"
  */
 
 /** Superficie de contenido: radio, hairline y la única elevación de tarjeta. */
-export const CARD = "rounded-3xl border border-border bg-card shadow-sm"
+export const CARD = "card-sheen rounded-[1.25rem] border border-border bg-card"
 
 /** Área táctil de 44px sin agrandar el control (§9). */
 export const TAP_TARGET =
@@ -26,7 +26,7 @@ export function Card({
 }
 
 /**
- * Encabezado de pantalla: eyebrow opcional, título de 34px y una sola acción.
+ * Encabezado de pantalla: eyebrow opcional, título de 26px y una sola acción.
  * `back` lo convierte en pantalla de segundo nivel.
  */
 export function PageHeader({
@@ -66,12 +66,30 @@ export function PageHeader({
         {eyebrow && (
           <p className="text-[13px] font-medium text-muted-foreground">{eyebrow}</p>
         )}
-        <h1 className="truncate text-[34px] leading-tight font-bold tracking-[-0.02em]">
+        <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
           {title}
         </h1>
       </div>
       {action}
     </header>
+  )
+}
+
+/**
+ * Acción principal de una pantalla, con texto: en escritorio y móvil se lee
+ * distinto del "+" flotante (registrar movimiento). Usa `--brand` y no
+ * `--primary` para mantener blanco sobre azul ≥ 4.5:1 también en oscuro.
+ */
+export function PrimaryAction({ label, onClick, icon }: { label: string; onClick: () => void; icon?: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="pressable flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-strong"
+    >
+      {icon}
+      {label}
+    </button>
   )
 }
 
@@ -89,7 +107,7 @@ export function IconButton({
 }) {
   const tone =
     variant === "primary"
-      ? "bg-primary text-primary-foreground"
+      ? "bg-brand text-white"
       : "bg-secondary text-secondary-foreground"
   return (
     <button

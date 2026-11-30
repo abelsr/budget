@@ -49,32 +49,47 @@
 }
 
 :root {
-    --background: #eff6ff; --foreground: #0f172a; --card: #ffffff; --card-foreground: #0f172a;
-    --popover: #ffffff; --popover-foreground: #0f172a; --primary: #2563eb; --primary-foreground: #ffffff;
+    --background: #f2f3f5; --foreground: #0b0d12; --card: #ffffff; --card-foreground: #0b0d12;
+    --popover: #ffffff; --popover-foreground: #0b0d12; --primary: #2563eb; --primary-foreground: #ffffff;
     --primary-strong: #1d4ed8; --primary-soft: #dbeafe; --brand: #2563eb; --brand-strong: #1d4ed8;
-    --secondary: #dce7fa; --secondary-foreground: #0f172a; --muted: #dce7fa; --muted-foreground: #5a6b85;
-    --accent: #dce7fa; --accent-foreground: #0f172a; --destructive: #dc2626; --border: rgba(15, 23, 42, 0.1);
-    --input: rgba(15, 23, 42, 0.1); --ring: #2563eb; --income: #15803d; --expense: #dc2626; --warning: #b45309;
-    --radius: 1rem; --sidebar: #f7faff; --sidebar-foreground: #0f172a; --sidebar-primary: #2563eb;
-    --sidebar-primary-foreground: #ffffff; --sidebar-accent: #dce7fa; --sidebar-accent-foreground: #0f172a;
-    --sidebar-border: rgba(15, 23, 42, 0.1); --sidebar-ring: #2563eb; --material-bar: rgba(255, 255, 255, 0.72);
-    --material-bar-border: rgba(15, 23, 42, 0.08); --chart-1: #2563eb; --chart-2: #ea580c; --chart-3: #0d9488;
+    --secondary: #eceef2; --secondary-foreground: #0b0d12; --muted: #eceef2; --muted-foreground: #5b6170;
+    --accent: #eceef2; --accent-foreground: #0b0d12; --destructive: #dc2626; --border: rgba(11, 13, 18, 0.08);
+    --input: rgba(11, 13, 18, 0.1); --ring: #2563eb; --income: #15803d; --expense: #dc2626; --warning: #b45309;
+    --radius: 1rem; --sidebar: #fafafb; --sidebar-foreground: #0b0d12; --sidebar-primary: #2563eb;
+    --sidebar-primary-foreground: #ffffff; --sidebar-accent: #eceef2; --sidebar-accent-foreground: #0b0d12;
+    --sidebar-border: rgba(11, 13, 18, 0.08); --sidebar-ring: #2563eb; --material-bar: rgba(255, 255, 255, 0.8);
+    --material-bar-border: rgba(11, 13, 18, 0.06); --chart-1: #2563eb; --chart-2: #ea580c; --chart-3: #0d9488;
     --chart-4: #b77c05; --chart-5: #db2777; --chart-6: #4d7c0f; --chart-7: #7c3aed; --chart-8: #9a5b26;
     --chart-surface: #ffffff;
+    /* Premium surface sheen: a 1px top highlight that reads as a lit edge in dark mode. */
+    .card-sheen { box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent); }
+    /* Ambient backdrop for public screens: soft brand light from above plus a faded grid. */
+    .ambient-glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: radial-gradient(60% 45% at 50% -5%, var(--ambient-a) 0%, transparent 70%), radial-gradient(35% 30% at 85% 10%, var(--ambient-b) 0%, transparent 70%); }
+    .ambient-glow::before { position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 55% at 50% 0%, black 0%, transparent 75%); content: ""; }
+    /* Display headings: ink fading slightly toward the bottom. */
+    .text-gradient { background: linear-gradient(180deg, var(--foreground) 30%, color-mix(in srgb, var(--foreground) 62%, transparent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .text-gradient-brand { background: linear-gradient(100deg, var(--hero-glow) 0%, var(--primary) 55%, var(--hero-via) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    /* Hero card: the brand blue rendered as a physical card. */
+    --segment-thumb: #ffffff;
+    --ambient-a: color-mix(in srgb, #2563eb 14%, transparent); --ambient-b: color-mix(in srgb, #93c5fd 12%, transparent);
+    --hero-from: #0f2a6b; --hero-via: #1d4ed8; --hero-to: #3b82f6; --hero-glow: #93c5fd;
 }
 
 .dark {
-    --background: #070c16; --foreground: #e7edf8; --card: #121a2b; --card-foreground: #e7edf8;
-    --popover: #121a2b; --popover-foreground: #e7edf8; --primary: #5b8def; --primary-foreground: #ffffff;
+    --background: #050506; --foreground: #f4f4f5; --card: #141417; --card-foreground: #f4f4f5;
+    --popover: #1a1a1e; --popover-foreground: #f4f4f5; --primary: #5b8def; --primary-foreground: #ffffff;
     --primary-strong: #7ba5f5; --primary-soft: rgba(91, 141, 239, 0.16); --brand: #2563eb; --brand-strong: #1d4ed8;
-    --secondary: #1e293b; --secondary-foreground: #e7edf8; --muted: #1e293b; --muted-foreground: #94a3b8;
-    --accent: #1e293b; --accent-foreground: #e7edf8; --destructive: #fb7185; --border: rgba(148, 163, 184, 0.18);
-    --input: rgba(148, 163, 184, 0.18); --ring: #5b8def; --income: #34d399; --expense: #fb7185; --warning: #fbbf24;
-    --sidebar: #0b1322; --sidebar-foreground: #e7edf8; --sidebar-primary: #5b8def; --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #1e293b; --sidebar-accent-foreground: #e7edf8; --sidebar-border: rgba(148, 163, 184, 0.18);
-    --sidebar-ring: #5b8def; --material-bar: rgba(18, 26, 43, 0.72); --material-bar-border: rgba(148, 163, 184, 0.16);
+    --secondary: #222227; --secondary-foreground: #f4f4f5; --muted: #222227; --muted-foreground: #a1a1aa;
+    --accent: #222227; --accent-foreground: #f4f4f5; --destructive: #fb7185; --border: rgba(255, 255, 255, 0.07);
+    --input: rgba(255, 255, 255, 0.1); --ring: #5b8def; --income: #34d399; --expense: #fb7185; --warning: #fbbf24;
+    --sidebar: #0b0b0d; --sidebar-foreground: #f4f4f5; --sidebar-primary: #5b8def; --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1c1c20; --sidebar-accent-foreground: #f4f4f5; --sidebar-border: rgba(255, 255, 255, 0.07);
+    --sidebar-ring: #5b8def; --material-bar: rgba(8, 8, 10, 0.82); --material-bar-border: rgba(255, 255, 255, 0.06);
     --chart-1: #5b8def; --chart-2: #e06a33; --chart-3: #2aa79b; --chart-4: #b98b22; --chart-5: #de5a93;
-    --chart-6: #74992f; --chart-7: #9b7bf0; --chart-8: #b4763b; --chart-surface: #121a2b;
+    --chart-6: #74992f; --chart-7: #9b7bf0; --chart-8: #b4763b; --chart-surface: #141417;
+    --segment-thumb: #3a3a41;
+    --ambient-a: color-mix(in srgb, #1e4fd6 38%, transparent); --ambient-b: color-mix(in srgb, #7fb0ff 16%, transparent);
+    --hero-from: #0b1f52; --hero-via: #1e4fd6; --hero-to: #3d7bf5; --hero-glow: #7fb0ff;
 }
 
 @layer base {
@@ -82,15 +97,27 @@
     body { @apply bg-background text-foreground antialiased; font-optical-sizing: auto; }
     html { @apply font-sans; -webkit-text-size-adjust: 100%; }
     .tnum { font-variant-numeric: tabular-nums; }
+    /* Native checkboxes/radios follow the brand and the active theme. */
+    input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); color-scheme: light dark; }
 }
 
-/* Los controles compuestos no siempre heredan el foco de las primitivas UI. */
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+/* Los controles compuestos no siempre heredan el foco de las primitivas UI.
+   Vive en la capa base para que un componente pueda sustituirlo con utilidades
+   (p. ej. el monto grande del registro, que marca el foco con el caret). */
+@layer base {
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+}
+
+/* Dentro de una hoja (fondo --popover), las superficies "card" son campos y
+   grupos: usan el tono de input para quedar por encima del fondo, no debajo. */
+[data-slot="drawer-content"] > * {
+    --card: var(--secondary);
 }
 
 @layer utilities {
@@ -98,8 +125,21 @@ summary:focus-visible {
     .pressable { transition: transform 100ms ease-out; }
     .pressable:active { transform: scale(0.97); }
     .surface-brand { background: linear-gradient(135deg, var(--brand) 0%, var(--brand-strong) 100%); color: var(--primary-foreground); }
-    .dashboard-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 5%, transparent); }
+    .dashboard-card { border: 1px solid var(--border); border-radius: 1.25rem; background: var(--card); box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent); }
     .dashboard-balance { border-radius: var(--radius); box-shadow: 0 8px 18px color-mix(in srgb, var(--brand) 24%, transparent); }
+    /* Hero balance card: deep-to-bright brand gradient with a soft corner glow, like a physical card. */
+    .hero-card { position: relative; overflow: hidden; border-radius: calc(var(--radius) * 1.2); color: #ffffff; background: radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--hero-glow) 70%, transparent) 0%, transparent 55%), radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, #ffffff 10%, transparent) 0%, transparent 60%), linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 55%, var(--hero-to) 100%); box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--hero-via) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+    .hero-card::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.08) 50%, transparent 60%); content: ""; pointer-events: none; }
+    /* Quick action tile (Gasto · Ingreso · Transferir · Escanear). */
+    .quick-action { display: flex; min-height: 4.5rem; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; border: 1px solid var(--border); border-radius: 1.25rem; background: var(--card); color: var(--foreground); font-size: 12px; font-weight: 500; }
+    .quick-action:hover { background: color-mix(in srgb, var(--card) 85%, var(--foreground) 15%); }
+    /* Round icon button used in page headers (scanner, notifications). */
+    .icon-chip { display: inline-flex; width: 2.5rem; height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); }
+    .icon-chip:hover { background: var(--secondary); }
+    /* Money figure: whole part at full ink, cents dimmed. */
+    .money-cents { opacity: 0.55; }
+    /* Active thumb of a segmented control: always lighter than its track. */
+    .segment-thumb { background: var(--segment-thumb); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
     .scanner-banner-grid { position: absolute; inset: 0; background-image: linear-gradient(var(--primary-soft) 1px, transparent 1px), linear-gradient(90deg, var(--primary-soft) 1px, transparent 1px); background-size: 14px 14px; mask-image: linear-gradient(90deg, transparent 0%, black 42%, black 100%); opacity: 0.7; }
     .scanner-banner-ticket { position: absolute; top: 1.1rem; right: 1.5rem; display: flex; width: 4.1rem; height: 5.5rem; flex-direction: column; gap: 0.45rem; padding: 0.9rem 0.6rem; border: 1px solid color-mix(in srgb, var(--primary) 34%, transparent); border-radius: 0.45rem; background: var(--card); box-shadow: 0 10px 20px color-mix(in srgb, var(--primary) 15%, transparent); transform: rotate(8deg); }
     .scanner-banner-ticket::before { width: 55%; height: 0.35rem; border-radius: 999px; background: var(--primary); content: ""; }

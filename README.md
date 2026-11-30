@@ -57,7 +57,7 @@ Design tokens and usage rules live in
 ## Starting the stack
 
 ```bash
-cp .env.example .env        # define JWT_SECRET, MinIO and OPENROUTER_API_KEY
+cp .env.example .env        # define JWT_SECRET, MinIO, POSTGRES_PASSWORD (and OPENROUTER_API_KEY)
 docker compose up -d --build
 ```
 
@@ -67,6 +67,12 @@ docker compose up -d --build
 
 The backend applies Alembic migrations on startup (`backend/entrypoint.sh`), so an
 empty database is ready to go on its own.
+
+**Deploying to a server?** Run the interactive installer, `curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash` (or `scripts/install.sh` from a clone), or follow **[docs/deploy.md](docs/deploy.md)**. The bundled
+Traefik publishes a single port, either HTTPS with your domain
+(`docker-compose.traefik.yml`) or plain HTTP on a local network without a domain
+(`docker-compose.lan.yml`). The guide also covers secrets, backups, monitoring
+and upgrades. Run `scripts/preflight.sh` before the first `docker compose up`.
 
 ## Security configuration
 
@@ -108,7 +114,7 @@ PostgreSQL is mandatory for local backend runtime and Alembic migrations. Set
 ## Tests and CI
 
 ```bash
-cd backend  && uv run pytest      # 78 tests (in-memory SQLite)
+cd backend  && uv run pytest      # 330+ tests (in-memory SQLite)
 cd frontend && npm run build      # tsc -b + vite build
 ```
 
@@ -299,6 +305,7 @@ monitor such as Better Stack against the public HTTPS `/health` endpoint.
 
 ## Documentation
 
+- **[docs/deploy.md](docs/deploy.md)** — production deployment, operations and pre-launch checklist.
 - **[docs/plan.md](docs/plan.md)** — product and architecture decisions, current status.
 - **[docs/roadmap/](docs/roadmap/README.md)** — one file per pending item with scope, design, and acceptance criteria.
 - **[backend/README.md](backend/README.md)** — endpoints, migration workflow, and structure.

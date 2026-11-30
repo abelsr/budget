@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.schemas._validators import reject_null
+
 Frequency = Literal["weekly", "monthly"]
 TransactionType = Literal["expense", "income"]
 
@@ -31,6 +33,8 @@ class RecurringRuleUpdate(_CamelModel):
     amount: float | None = Field(default=None, gt=0)
     note: str | None = None
     active: bool | None = None
+
+    _not_null = reject_null("amount", "active")
 
 
 class RecurringRuleOut(_CamelModel):

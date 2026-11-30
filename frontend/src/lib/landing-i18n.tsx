@@ -21,6 +21,8 @@ export const es = {
     features: "Características",
     how: "Cómo funciona",
     privacy: "Privacidad",
+    deploy: "Desplegar",
+    policy: "Aviso de privacidad",
     login: "Entrar",
     cta: "Crear cuenta",
   },
@@ -32,6 +34,8 @@ export const es = {
       "Registra gastos e ingresos en segundos, escanea tus tickets con IA y entiende hacia dónde va tu dinero cada mes. Todo en tu propio servidor.",
     ctaPrimary: "Empezar gratis",
     ctaSecondary: "Ver cómo funciona",
+    install: "Instálalo en tu servidor con un comando",
+    installManual: "o paso a paso",
     trust: ["Sin cuentas por miembro", "Tus datos, en tu casa", "Multi-dispositivo"],
   },
   features: {
@@ -102,6 +106,61 @@ export const es = {
       "Sin telemetría, sin anuncios, sin terceros",
     ],
   },
+  deploy: {
+    kicker: "Despliega tu instancia",
+    title: "Tu propio budget en cuatro pasos",
+    subtitle:
+      "Todo corre con Docker Compose en tu servidor, detrás de Traefik y un solo puerto: HTTPS con tu dominio o HTTP en tu red local.",
+    modes: { domain: "Con dominio (HTTPS)", lan: "Red local, sin dominio" },
+    requirements: {
+      domain: ["Docker Compose 2.24+", "Un dominio propio", "Puerto 443 abierto"],
+      lan: ["Docker Compose 2.24+", "Una IP fija en tu red", "Un puerto libre (80)"],
+    },
+    lanNote:
+      "Sin HTTPS no hay cámara en vivo ni instalación como app, y el tráfico no va cifrado. Úsalo solo en una red de confianza y no abras el puerto a internet.",
+    copy: "Copiar",
+    copied: "Copiado",
+    guide: "Guía completa de despliegue",
+    after: "Después: backups nocturnos, monitoreo y actualizaciones. Todo viene en la guía.",
+    steps: {
+      domain: [
+        {
+          title: "Descarga el proyecto",
+          desc: "En un servidor Linux con Docker y tu dominio apuntando a él.",
+        },
+        {
+          title: "Genera tus secretos",
+          desc: "No hay contraseñas por defecto: cada instancia tiene las suyas.",
+        },
+        {
+          title: "Activa HTTPS con Traefik",
+          desc: "Certificado de Let's Encrypt automático, un solo puerto público.",
+        },
+        {
+          title: "Revisa y despliega",
+          desc: "El preflight valida tu configuración antes de arrancar.",
+        },
+      ],
+      lan: [
+        {
+          title: "Descarga el proyecto",
+          desc: "En cualquier equipo de tu red con Docker: un NAS, un mini PC o una Raspberry Pi.",
+        },
+        {
+          title: "Genera tus secretos",
+          desc: "No hay contraseñas por defecto: cada instancia tiene las suyas.",
+        },
+        {
+          title: "Activa el modo red local",
+          desc: "Sin dominio ni certificados: Traefik sirve HTTP en un solo puerto.",
+        },
+        {
+          title: "Revisa y despliega",
+          desc: "Abre la IP del servidor desde cualquier dispositivo de tu casa.",
+        },
+      ],
+    },
+  },
   cta: {
     title: "Toma el control hoy",
     subtitle: "Gratis, self-hosted y hecho para tu familia.",
@@ -121,6 +180,8 @@ export const en: Dict = {
     features: "Features",
     how: "How it works",
     privacy: "Privacy",
+    deploy: "Deploy",
+    policy: "Privacy policy",
     login: "Log in",
     cta: "Create account",
   },
@@ -132,6 +193,8 @@ export const en: Dict = {
       "Log expenses and income in seconds, scan your receipts with AI and understand where your money goes each month. All on your own server.",
     ctaPrimary: "Get started free",
     ctaSecondary: "See how it works",
+    install: "Install it on your server with one command",
+    installManual: "or step by step",
     trust: ["One account per member", "Your data, at home", "Multi-device"],
   },
   features: {
@@ -201,6 +264,61 @@ export const en: Dict = {
       "Backups with a single script, verified end to end",
       "No telemetry, no ads, no third parties",
     ],
+  },
+  deploy: {
+    kicker: "Deploy your instance",
+    title: "Your own budget in four steps",
+    subtitle:
+      "Everything runs with Docker Compose on your server, behind Traefik on a single port: HTTPS with your domain or HTTP on your local network.",
+    modes: { domain: "With a domain (HTTPS)", lan: "Local network, no domain" },
+    requirements: {
+      domain: ["Docker Compose 2.24+", "A domain of your own", "Port 443 open"],
+      lan: ["Docker Compose 2.24+", "A fixed IP on your network", "A free port (80)"],
+    },
+    lanNote:
+      "Without HTTPS there is no live camera or app install, and traffic is not encrypted. Use it only on a network you trust and never open the port to the internet.",
+    copy: "Copy",
+    copied: "Copied",
+    guide: "Full deployment guide",
+    after: "Next: nightly backups, monitoring and upgrades. It's all in the guide.",
+    steps: {
+      domain: [
+        {
+          title: "Get the project",
+          desc: "On a Linux server with Docker and your domain pointing at it.",
+        },
+        {
+          title: "Generate your secrets",
+          desc: "There are no default passwords: every instance has its own.",
+        },
+        {
+          title: "Turn on HTTPS with Traefik",
+          desc: "Automatic Let's Encrypt certificate, a single public port.",
+        },
+        {
+          title: "Check and deploy",
+          desc: "The preflight validates your configuration before starting.",
+        },
+      ],
+      lan: [
+        {
+          title: "Get the project",
+          desc: "On any machine on your network with Docker: a NAS, a mini PC or a Raspberry Pi.",
+        },
+        {
+          title: "Generate your secrets",
+          desc: "There are no default passwords: every instance has its own.",
+        },
+        {
+          title: "Turn on local-network mode",
+          desc: "No domain, no certificates: Traefik serves HTTP on a single port.",
+        },
+        {
+          title: "Check and deploy",
+          desc: "Open the server's IP from any device at home.",
+        },
+      ],
+    },
   },
   cta: {
     title: "Take control today",

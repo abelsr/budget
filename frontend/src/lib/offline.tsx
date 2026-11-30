@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { openDB } from "idb"
 import { useQueryClient } from "@tanstack/react-query"
 
-import { ApiError, apiFetch, getToken } from "@/lib/api"
+import { ApiError, apiFetch, getToken, isTransientHttpStatus } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
+import { invalidateLedger, keys } from "@/lib/query-keys"
 import type { NewTransaction, NewTransfer, Transaction } from "@/lib/types"
 
 type SimpleTransaction = (Omit<NewTransaction, "repeat"> | NewTransfer) & { clientId: string }
@@ -27,6 +28,11 @@ type OfflineState = {
   queue: (input: SimpleTransaction) => Promise<Transaction>
   flush: () => Promise<void>
   discard: (clientId: string) => Promise<void>
+  /**
+   * "Deshacer" de un movimiento encolado: lo saca del outbox y, si una flush
+   * ya lo envió (o lo está enviando), borra también la copia del servidor.
+   */
+  undoQueued: (clientId: string) => Promise<void>
   retry: (clientId: string) => Promise<void>
   cacheUpdatedAt: number
 }
@@ -106,6 +112,12 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
   // Evita que dos flush simultáneos (interval + focus + online) re-integren el
   // mismo registro y lo dupliquen en el servidor (issue #35, punto 1).
   const flushingRef = useRef(false)
+  // clientId → id del servidor de lo que esta sesión ya sincronizó, para que
+  // "Deshacer" pueda borrar la copia del servidor tras la flush.
+  const syncedRef = useRef(new Map<string, string>())
+  // Registro cuyo POST está en vuelo y los que se deshicieron mientras tanto.
+  const inFlightRef = useRef<string | null>(null)
+  const cancelledRef = useRef(new Set<string>())
 
   const refreshPending = useCallback(async () => {
     const userId = userIdRef.current
@@ -114,6 +126,30 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCacheAge = useCallback(() => {
     setCacheUpdatedAt(Math.max(0, ...queryClient.getQueryCache().getAll().map((query) => query.state.dataUpdatedAt)))
+  }, [queryClient])
+
+  /** Borra del servidor el movimiento que se sincronizó con `clientId`. */
+  const deleteServerCopy = useCallback(async (clientId: string) => {
+    let serverId = syncedRef.current.get(clientId)
+    if (!serverId) {
+      // Respaldo: una fila del cache de movimientos con ese clientId.
+      for (const [, data] of queryClient.getQueriesData<unknown>({ queryKey: keys.transactions })) {
+        const rows = Array.isArray(data)
+          ? data
+          : data && typeof data === "object" && "pages" in data && Array.isArray(data.pages)
+            ? data.pages.flat()
+            : []
+        const match = (rows as Transaction[]).find((row) => row?.clientId === clientId && !row.id.startsWith("pending:"))
+        if (match) {
+          serverId = match.id
+          break
+        }
+      }
+    }
+    if (!serverId) return
+    await apiFetch<void>(`/transactions/${serverId}`, { method: "DELETE" })
+    syncedRef.current.delete(clientId)
+    void invalidateLedger(queryClient)
   }, [queryClient])
 
   const flush = useCallback(async () => {
@@ -136,20 +172,28 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
         if (entry.permanent) continue
         // Backoff exponencial entre reintentos (issue #35 punto 2).
         if (entry.attempts > 0 && entry.retryAfter && now < entry.retryAfter) continue
+        inFlightRef.current = entry.clientId
         try {
-          await apiFetch<Transaction>("/transactions", {
+          const created = await apiFetch<Transaction>("/transactions", {
             method: "POST",
             body: JSON.stringify(entry.payload),
           })
+          inFlightRef.current = null
+          if (created?.id) syncedRef.current.set(entry.clientId, created.id)
+          if (cancelledRef.current.delete(entry.clientId)) {
+            // Se deshizo mientras el POST estaba en vuelo: borra la copia.
+            await deleteServerCopy(entry.clientId)
+          }
           if (userIdRef.current !== userId || getToken() !== token) return
           const db = await dbPromise
           await db.delete(STORE, entry.clientId)
-          queryClient.invalidateQueries({ queryKey: ["transactions"] })
-          queryClient.invalidateQueries({ queryKey: ["accounts"] })
-          queryClient.invalidateQueries({ queryKey: ["summary"] })
-          queryClient.invalidateQueries({ queryKey: ["budgets", "status"] })
+          void invalidateLedger(queryClient)
         } catch (error) {
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+          inFlightRef.current = null
+          // Deshecho durante el POST fallido: no hay copia en el servidor y
+          // no debe re-guardarse en el outbox.
+          if (cancelledRef.current.delete(entry.clientId)) continue
+          if (error instanceof ApiError && !isTransientHttpStatus(error.status)) {
             const db = await dbPromise
             await db.put(STORE, {
               ...entry,
@@ -160,7 +204,14 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
             // Un 4xx no se arregla reintentando; pasa al siguiente registro.
             continue
           }
-          // 5xx o error de red: transitorio → se reintenta con backoff.
+          if (error instanceof ApiError && error.status === 401) {
+            // Sesión caducada: no cuenta como intento ni aplica backoff; el
+            // re-login (cambio de sesión) dispara una flush inmediata.
+            const db = await dbPromise
+            await db.put(STORE, { ...entry, lastError: error.message, retryAfter: undefined } satisfies PendingTransaction)
+            break
+          }
+          // 5xx, 408, 429 o error de red: transitorio → se reintenta con backoff.
           const attempts = entry.attempts + 1
           const db = await dbPromise
           // Tope de intentos: al superarlo deja de reintentar solo y queda
@@ -181,7 +232,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       flushingRef.current = false
     }
     await refreshPending()
-  }, [queryClient, refreshPending])
+  }, [deleteServerCopy, queryClient, refreshPending])
 
   // Reintento manual desde la UI (issue #35 punto 3): limpia el estado
   // permanente/backoff de un registro y fuerza una flush inmediata.
@@ -224,10 +275,35 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshPending])
 
+  const undoQueued = useCallback(async (clientId: string) => {
+    const db = await dbPromise
+    if (await db.get(STORE, clientId)) await db.delete(STORE, clientId)
+    if (inFlightRef.current === clientId) {
+      // La flush borrará la copia del servidor cuando el POST responda.
+      cancelledRef.current.add(clientId)
+    } else {
+      await deleteServerCopy(clientId)
+    }
+    await refreshPending()
+  }, [deleteServerCopy, refreshPending])
+
   useEffect(() => {
     void refreshPending()
     refreshCacheAge()
-    const unsubscribe = queryClient.getQueryCache().subscribe(refreshCacheAge)
+    // Solo cuando llegan datos nuevos (fetch o setQueryData), y diferido: la
+    // caché también emite eventos ("added", "observerAdded"…) de forma
+    // síncrona mientras otro componente renderiza `useQuery`, y un setState
+    // ahí dispara "Cannot update a component while rendering a different
+    // component".
+    let scheduled = false
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success" || scheduled) return
+      scheduled = true
+      queueMicrotask(() => {
+        scheduled = false
+        refreshCacheAge()
+      })
+    })
     const interval = window.setInterval(() => {
       refreshCacheAge()
       void flush()
@@ -257,7 +333,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     if (session?.id) void flush()
   }, [flush, refreshPending, session?.id])
 
-  return <OfflineContext value={{ online, pending, queue, flush, discard, retry, cacheUpdatedAt }}>{children}</OfflineContext>
+  return <OfflineContext value={{ online, pending, queue, flush, discard, undoQueued, retry, cacheUpdatedAt }}>{children}</OfflineContext>
 }
 
 export function useOffline() {

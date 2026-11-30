@@ -123,3 +123,37 @@ def test_scan_rate_limit_returns_429(client, session, monkeypatch):
         "/tickets/scan", files={"file": ("ticket.png", FAKE_PNG, "image/png")}, headers=headers
     )
     assert response.status_code == 429
+
+
+def test_scan_rejects_svg(client, session):
+    _, _, headers = _create_user_with_category(session)
+    response = client.post(
+        "/tickets/scan",
+        files={"file": ("ticket.svg", b"<svg/>", "image/svg+xml")},
+        headers=headers,
+    )
+    assert response.status_code == 415
+
+
+def test_scan_reads_at_most_limit_plus_one_bytes(client, session, monkeypatch):
+    from starlette.datastructures import UploadFile
+
+    from app.api.routes import tickets as tickets_route
+
+    _, _, headers = _create_user_with_category(session)
+    sizes = []
+    original = UploadFile.read
+
+    async def spy(self, size=-1):
+        sizes.append(size)
+        return await original(self, size)
+
+    monkeypatch.setattr(tickets_route, "MAX_IMAGE_BYTES", 8)
+    monkeypatch.setattr(UploadFile, "read", spy)
+    response = client.post(
+        "/tickets/scan",
+        files={"file": ("ticket.png", b"x" * 100, "image/png")},
+        headers=headers,
+    )
+    assert response.status_code == 413
+    assert sizes == [9]

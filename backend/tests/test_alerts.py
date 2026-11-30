@@ -34,7 +34,7 @@ def test_alerts_generate_once_read_and_remain_isolated(freeze_time, client, sess
     first = client.get("/alerts", headers=world["headers1"])
     assert first.status_code == 200, first.text
     alerts = first.json()
-    assert {alert["kind"] for alert in alerts} == {"budget_warning", "budget_exceeded", "recurring_overdue", "goal_reached", "negative_balance"}
+    assert {alert["kind"] for alert in alerts} == {"budget_exceeded", "recurring_overdue", "goal_reached", "negative_balance"}
     assert client.get("/alerts", headers=world["headers1"]).json() == alerts
     assert client.get("/alerts", headers=world["headers2"]).json() == []
 
@@ -169,3 +169,43 @@ def test_instalment_due_alert_within_lead_days(freeze_time, client, session):
     )
     session.commit()
     assert [alert for alert in client.get("/alerts", headers=headers).json() if alert["kind"] == "instalment_due"] == instalment_alerts
+
+
+def test_budget_alerts_name_category_and_exceeded_supersedes_warning(freeze_time, client, session, world):
+    from app.models import Alert
+
+    today = date.today()
+    category = world["categories"][0]
+    session.add(Budget(household_id=world["h1"].id, category_id=category.id, amount=100))
+    spend = Transaction(household_id=world["h1"].id, type="expense", amount=80, category_id=category.id,
+                        account_id=world["account1"].id, member_id=world["u1"].id, date=today)
+    session.add(spend)
+    session.commit()
+    budget_alerts = [a for a in client.get("/alerts", headers=world["headers1"]).json() if a["kind"].startswith("budget")]
+    assert [a["kind"] for a in budget_alerts] == ["budget_warning"]
+    assert budget_alerts[0]["message"] == 'El presupuesto de "Comida" ya alcanzó 80%.'
+    assert budget_alerts[0]["payload"]["category_name"] == "Comida"
+
+    spend.amount = 123
+    session.commit()
+    budget_alerts = [a for a in client.get("/alerts", headers=world["headers1"]).json() if a["kind"].startswith("budget")]
+    # El warning previo sigue guardado pero ya no se muestra.
+    assert [a["kind"] for a in budget_alerts] == ["budget_exceeded"]
+    assert budget_alerts[0]["message"] == 'El presupuesto de "Comida" superó su límite (123%).'
+    assert session.query(Alert).filter_by(kind="budget_warning").count() == 1
+
+
+def test_legacy_budget_alert_message_gets_category_name(freeze_time, client, session, world):
+    from app.models import Alert
+
+    category = world["categories"][0]
+    session.add(Alert(
+        household_id=world["h1"].id, user_id=None, kind="budget_exceeded",
+        message="El presupuesto de esta categoría superó su límite (123%).",
+        payload={"category_id": category.id, "month": "2026-08-01"},
+        dedupe_key=f"budget_exceeded:{category.id}:2026-08-01",
+    ))
+    session.commit()
+    alert = next(a for a in client.get("/alerts", headers=world["headers1"]).json() if a["kind"] == "budget_exceeded")
+    assert alert["message"] == 'El presupuesto de "Comida" superó su límite (123%).'
+    assert alert["payload"]["category_name"] == "Comida"

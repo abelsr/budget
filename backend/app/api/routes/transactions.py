@@ -609,6 +609,8 @@ def update_transaction(
             data["is_split"] = False
     elif tx.is_split and "amount" in data:
         raise HTTPException(status_code=422, detail="Actualiza las asignaciones al cambiar el monto")
+    if "category_id" in data and not category_id and not data.get("is_split", tx.is_split):
+        raise HTTPException(status_code=422, detail="El movimiento requiere categoría y cuenta")
     if ("category_id" in data or "account_id" in data) and not data.get("is_split", tx.is_split):
         _validate_refs(db, household_id, user.id, category_id, account_id)
     # Changing only `type` (e.g. expense -> income) must not leave an

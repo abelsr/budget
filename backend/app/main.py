@@ -38,6 +38,15 @@ from app.logging import configure_logging
 configure_logging(settings.log_level.upper())
 logger = logging.getLogger("app.request")
 
+
+def log_startup_warnings(config=settings) -> None:
+    startup_logger = logging.getLogger("app.startup")
+    for message in config.startup_warnings():
+        startup_logger.warning(message)
+
+
+log_startup_warnings()
+
 app = FastAPI(title="Finanzas Familiares API", version="0.1.0")
 
 app.add_middleware(

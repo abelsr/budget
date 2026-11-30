@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 
 from app.api.deps import CurrentUserDep, DbDep
+from app.core.uploads import IMAGE_CONTENT_TYPES, content_disposition, normalise_content_type
 from sqlalchemy import select
 
 from app.models import Account, Attachment, Transaction, User
@@ -15,7 +16,9 @@ router = APIRouter(tags=["attachments"])
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB
 
-ALLOWED_EXACT_TYPES = {
+#: Allowlist explícita (sin SVG ni ``image/*`` genérico). Word se mantiene
+#: porque el SPA lo ofrece en el selector de comprobantes.
+ALLOWED_CONTENT_TYPES = IMAGE_CONTENT_TYPES | {
     "application/pdf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -57,11 +60,13 @@ def upload_attachment(
     if tx is None:
         raise HTTPException(status_code=404, detail="Transacción no encontrada")
 
-    content_type = file.content_type or ""
-    if not (content_type.startswith("image/") or content_type in ALLOWED_EXACT_TYPES):
+    content_type = normalise_content_type(file.content_type)
+    if content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail="Tipo de archivo no permitido")
 
-    content = file.file.read()
+    # Lee como máximo MAX+1 bytes: basta para saber si se pasa del límite sin
+    # cargar en memoria un archivo arbitrariamente grande.
+    content = file.file.read(MAX_ATTACHMENT_BYTES + 1)
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise HTTPException(status_code=413, detail="El archivo excede el límite de 10 MB")
 
@@ -103,7 +108,10 @@ def download_attachment(
     return Response(
         content=content,
         media_type=attachment.content_type,
-        headers={"Content-Disposition": f'inline; filename="{attachment.filename}"'},
+        headers={
+            "Content-Disposition": content_disposition("inline", attachment.filename),
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -111,6 +119,11 @@ def download_attachment(
 def delete_attachment(attachment_id: str, db: DbDep, user: CurrentUserDep) -> None:
     household_id = _household_id(user)
     attachment = _get_attachment(db, household_id, user.id, attachment_id)
-    storage.delete_attachment(attachment.storage_path)
+    try:
+        storage.delete_attachment(attachment.storage_path)
+    except storage.StorageError:
+        # El registro se conserva: borrar solo la fila dejaría el objeto
+        # huérfano en MinIO. El usuario puede reintentar.
+        raise HTTPException(status_code=502, detail="No se pudo borrar el comprobante") from None
     db.delete(attachment)
     db.commit()

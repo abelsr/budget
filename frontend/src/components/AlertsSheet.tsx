@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { parseUtcDateTime } from "@/lib/datetime"
 import { useAlerts, useGenerateAlertRecurring, useReadAlerts } from "@/lib/queries"
 import type { Alert, AlertKind } from "@/lib/types"
 
@@ -28,9 +29,9 @@ export function AlertsButton() {
   const { data: alerts = [] } = useAlerts()
   const unread = alerts.filter((alert) => !alert.readAt).length
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={unread ? `${unread} notificaciones pendientes` : "Notificaciones"} className="pressable relative flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground">
+    <button type="button" onClick={() => setOpen(true)} aria-label={unread ? `${unread} notificaciones pendientes` : "Notificaciones"} className="icon-chip pressable relative">
       <Bell size={18} />
-      {unread > 0 && <span className="absolute right-0 top-0 flex min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-3.5 text-destructive-foreground">{unread > 9 ? "9+" : unread}</span>}
+      {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold leading-3.5 text-white">{unread > 9 ? "9+" : unread}</span>}
     </button>
     <AlertsSheet open={open} onOpenChange={setOpen} alerts={alerts} />
   </>
@@ -52,5 +53,5 @@ function AlertsSheet({ open, onOpenChange, alerts }: { open: boolean; onOpenChan
 function AlertRow({ alert, onVisit, onGenerate, generating }: { alert: Alert; onVisit: (alert: Alert) => void; onGenerate: () => void; generating: boolean }) {
   const visual = alertVisual[alert.kind]
   const Icon = visual.icon
-  return <div className={`rounded-2xl border p-3 ${alert.readAt ? "opacity-60" : "bg-card"}`}><button type="button" onClick={() => onVisit(alert)} className="pressable flex w-full gap-3 text-left"><span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${visual.tone}`}><Icon size={17} /></span><span className="min-w-0 flex-1"><span className="block text-[13px] font-medium leading-5">{alert.message}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{new Date(alert.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span></span>{!alert.readAt && <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" aria-label="No leída" />}</button>{alert.kind === "recurring_overdue" && !alert.readAt && <Button size="sm" variant="secondary" disabled={generating} onClick={onGenerate} className="pressable mt-3 h-8 rounded-lg text-xs">Generar ahora</Button>}</div>
+  return <div className={`rounded-2xl border p-3 ${alert.readAt ? "opacity-60" : "bg-card"}`}><button type="button" onClick={() => onVisit(alert)} className="pressable flex w-full gap-3 text-left"><span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${visual.tone}`}><Icon size={17} /></span><span className="min-w-0 flex-1"><span className="block text-[13px] font-medium leading-5">{alert.message}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{parseUtcDateTime(alert.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span></span>{!alert.readAt && <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" aria-label="No leída" />}</button>{alert.kind === "recurring_overdue" && !alert.readAt && <Button size="sm" variant="secondary" disabled={generating} onClick={onGenerate} className="pressable mt-3 h-8 rounded-lg text-xs">Generar ahora</Button>}</div>
 }

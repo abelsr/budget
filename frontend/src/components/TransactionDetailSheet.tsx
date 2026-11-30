@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type RefObject } from "react"
 import { ArrowLeftRight, CreditCard, Eye, FileText, Image as ImageIcon, Repeat, Trash2 } from "lucide-react"
 import { motion } from "motion/react"
 
@@ -24,6 +24,7 @@ import {
   useRestoreTransaction,
   useUpdateTransaction,
 } from "@/lib/queries"
+import { returnFocusTo } from "@/lib/focus"
 import { springIndicator } from "@/lib/springs"
 import { useSnackbar } from "@/components/ui/snackbar"
 import type {
@@ -56,9 +57,12 @@ export function TransactionDetailSheet({
   category,
   account,
   member,
+  returnFocusRef,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Elemento que abrió el sheet; recupera el foco al cerrar (también con Escape). */
+  returnFocusRef?: RefObject<HTMLElement | null>
   transaction: Transaction
   category?: Category
   account?: Account
@@ -66,7 +70,7 @@ export function TransactionDetailSheet({
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-      <DrawerContent className="mx-auto max-w-lg">
+      <DrawerContent className="mx-auto max-w-lg" finalFocus={returnFocusRef ? returnFocusTo(returnFocusRef) : undefined}>
         {open && (
           <SheetBody
             transaction={transaction}
@@ -270,7 +274,7 @@ function ViewMode({
       {confirmDelete ? (
         <div className="rounded-2xl bg-expense/10 p-4">
           <p className="text-center text-[13px] font-medium text-expense">
-            ¿Eliminar esta {isTransfer ? "transferencia" : "movimiento"}? Podrás deshacerlo unos segundos.
+            ¿Eliminar {isTransfer ? "esta transferencia" : "este movimiento"}? Podrás deshacerlo unos segundos.
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -500,7 +504,7 @@ function EditForm({
                   <motion.span
                     layoutId="detail-tx-type"
                     transition={springIndicator}
-                    className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                    className="absolute inset-0 rounded-lg segment-thumb"
                   />
                 )}
                 <span
@@ -545,7 +549,7 @@ function EditForm({
         <button type="button" onClick={() => {
           setSplitMode((value) => !value)
           if (!splitMode) setSplits([{ categoryId: "", amountText: "" }, { categoryId: "", amountText: "" }])
-        }} className={`mb-3 rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
+        }} className={`mb-3 rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-brand text-white" : "bg-secondary text-secondary-foreground"}`}>
           Dividir por categorías
         </button>
         {splitMode ? <div className="space-y-2 rounded-xl bg-secondary p-3">
@@ -599,7 +603,7 @@ function EditForm({
               onClick={() => setAccountId(a.id)}
               className={`pressable shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ${
                 effectiveAccountId === a.id
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-brand text-white"
                   : "bg-secondary text-secondary-foreground"
               }`}
             >

@@ -30,7 +30,7 @@ export function MerchantRulesPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-6">
+    <main className="flex max-w-3xl flex-col gap-5 pb-6">
       <header className="flex min-h-11 items-center gap-3 px-1">
         <Link to="/app/ajustes" aria-label="Volver a ajustes" className="pressable rounded-full p-2 text-muted-foreground"><ArrowLeft size={20} /></Link>
         <div>
@@ -39,7 +39,7 @@ export function MerchantRulesPage() {
         </div>
       </header>
 
-      <form onSubmit={submit} className="space-y-3 rounded-3xl border border-border bg-card p-4 shadow-sm">
+      <form onSubmit={submit} className="space-y-3 rounded-[1.25rem] border border-border bg-card p-4 shadow-sm">
         <label className="block text-[13px] font-medium">Comercio o texto en el estado de cuenta
           <input value={pattern} onChange={(event) => setPattern(event.target.value)} placeholder="Ej. Walmart" maxLength={120} className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </label>
@@ -53,7 +53,7 @@ export function MerchantRulesPage() {
         <Button type="submit" disabled={createRule.isPending || !pattern.trim() || !categoryId} className="pressable h-11 w-full rounded-xl"><Plus size={16} /> Añadir regla</Button>
       </form>
 
-      <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <section className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm">
         {rules.length === 0 ? <div className="px-5 py-10 text-center"><Tags className="mx-auto mb-3 text-muted-foreground" size={24} /><p className="text-[14px] font-medium">Aún no hay reglas</p><p className="mt-1 text-[12px] text-muted-foreground">Las descripciones coincidentes usarán la categoría que elijas.</p></div> : rules.map((rule, index) => {
           const category = categories.find((item) => item.id === rule.categoryId)
           return <div key={rule.id} className={`flex items-center gap-3 px-4 py-3 ${index ? "border-t border-border" : ""}`}>

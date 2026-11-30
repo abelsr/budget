@@ -39,11 +39,11 @@ export function RecurringPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="flex max-w-2xl flex-col gap-5"
+      className="flex max-w-3xl flex-col gap-5"
     >
       <PageHeader title="Recurrentes" back={() => navigate(-1)} />
 
-      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm">
         {isLoading ? (
           <p className="px-4 py-3.5 text-[13px] text-muted-foreground">
             Cargando…

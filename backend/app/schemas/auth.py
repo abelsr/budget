@@ -9,7 +9,14 @@ class _CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+def normalise_email(value: str) -> str:
+    """Forma canónica del correo: sin espacios y en minúsculas, para que
+    ``Ana@X.com`` y ``ana@x.com`` sean la misma cuenta."""
+    return value.strip().lower()
+
+
 def _validate_email(value: str) -> str:
+    value = normalise_email(value)
     if "@" not in value:
         raise ValueError("El correo debe contener '@'")
     return value
