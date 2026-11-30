@@ -57,7 +57,7 @@ Design tokens and usage rules live in
 ## Starting the stack
 
 ```bash
-cp .env.example .env        # define JWT_SECRET, MinIO and OPENROUTER_API_KEY
+cp .env.example .env        # define JWT_SECRET, MinIO, POSTGRES_PASSWORD (and OPENROUTER_API_KEY)
 docker compose up -d --build
 ```
 

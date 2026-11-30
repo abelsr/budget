@@ -4,9 +4,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: budget
-      # Solo se aplica al crear el volumen por primera vez; cambiarlo después
-      # requiere ALTER USER dentro de Postgres (ver docs/deploy.md).
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-budget}
+      # Obligatoria y sin valor por defecto. Solo se aplica al crear el volumen
+      # por primera vez; cambiarla después requiere ALTER USER (docs/deploy.md).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see .env.example)}
       POSTGRES_DB: budget
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -59,7 +59,7 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://budget:${POSTGRES_PASSWORD:-budget}@db:5432/budget
+      DATABASE_URL: postgresql+psycopg://budget:${POSTGRES_PASSWORD}@db:5432/budget
       # production activa el fail fast de app/config.py: sin un JWT_SECRET
       # fuerte (>= 32 bytes) y sin credenciales MinIO propias el contenedor
       # no arranca.

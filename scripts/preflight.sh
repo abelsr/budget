@@ -55,8 +55,10 @@ else
 fi
 
 pg_pass="$(value POSTGRES_PASSWORD)"
-if [[ -z "$pg_pass" || "$pg_pass" == "budget" ]]; then
-  warn "POSTGRES_PASSWORD uses the default. The database is not published outside the compose network, but a unique password is better. It only takes effect when the pgdata volume is first created."
+if [[ -z "$pg_pass" ]]; then
+  fail "POSTGRES_PASSWORD is required (openssl rand -hex 16)."
+elif [[ "$pg_pass" == "budget" ]]; then
+  warn "POSTGRES_PASSWORD is the pre-v1 default 'budget'. Fine for an upgraded install whose volume uses it, but rotate it (docs/deploy.md)."
 else
   pass "POSTGRES_PASSWORD is set."
 fi

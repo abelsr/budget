@@ -33,7 +33,7 @@ Fill in at least:
 |---|---|
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | your own; password ≥ 16 chars (`openssl rand -hex 16`) |
-| `POSTGRES_PASSWORD` | `openssl rand -hex 16` (only applied when the volume is first created) |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 16` (required; only applied when the volume is first created) |
 | `SESSION_COOKIE_SECURE` | `true` |
 | `CORS_ORIGINS` | `["https://budget.example.com"]` |
 | `FRONTEND_PUBLISH` | `127.0.0.1:8081` when the proxy runs on the same host |
@@ -141,6 +141,11 @@ docker compose exec backend python -m app.cli reset-password someone@example.com
 
 It prints a new temporary password once and signs that user out everywhere.
 Share it privately; the user can change it from **Ajustes → Mi cuenta**.
+
+**Upgrading an install from before v1**: `POSTGRES_PASSWORD` is now required.
+Older volumes were created with the password `budget`, so set
+`POSTGRES_PASSWORD=budget` in `.env` before `docker compose up`, then rotate it
+as described below.
 
 **Rotate secrets**
 
