@@ -93,6 +93,10 @@ services:
       # para que el rate limit vea la IP real del cliente detrás de nginx. El
       # backend no debe ser alcanzable desde fuera de la red de compose.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
+      # Actualizaciones desde la app (perfil "updater"). Sin token, la sección
+      # de Ajustes las muestra como desactivadas.
+      UPDATER_URL: http://updater:8080
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
@@ -136,6 +140,24 @@ services:
       # FRONTEND_PUBLISH=127.0.0.1:8081 para no exponer HTTP plano.
       - "${FRONTEND_PUBLISH:-8081}:8080"
 
+  # Opcional (COMPOSE_PROFILES=updater): actualiza la app desde Ajustes →
+  # Servidor. Tiene el socket de Docker, que equivale a root en el host; no
+  # publica puertos y solo responde al backend con UPDATER_TOKEN. El repo se
+  # monta en la misma ruta que en el host para que compose resuelva igual las
+  # rutas, los bind mounts y el nombre del proyecto. Ver docs/deploy.md.
+  updater:
+    profiles: [updater]
+    build: ./updater
+    restart: unless-stopped
+    environment:
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      BUDGET_DIR: ${BUDGET_DIR:-${PWD}}
+      UPDATE_BRANCH: ${UPDATE_BRANCH:-main}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${BUDGET_DIR:-${PWD}}:${BUDGET_DIR:-${PWD}}
+      - updater_state:/state
+
   uptime-kuma:
     profiles: [monitoring]
     image: louislam/uptime-kuma:2
@@ -149,3 +171,4 @@ volumes:
   pgdata:
   minio_data:
   uptime_kuma_data:
+  updater_state:

@@ -24,6 +24,7 @@ from app.api.routes import (
     recurring,
     reports,
     summary,
+    system,
     tickets,
     transactions,
 )
@@ -76,6 +77,7 @@ for module in (
     merchant_rules,
     reconciliations,
     instalment_plans,
+    system,
 ):
     app.include_router(module.router)
 

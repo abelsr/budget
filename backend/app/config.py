@@ -72,6 +72,12 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # In-app updates (optional "updater" compose profile). The backend only
+    # talks to the updater over the compose network with this shared token;
+    # without a token the feature is reported as disabled.
+    updater_url: str = "http://updater:8080"
+    updater_token: str | None = None
+
     @model_validator(mode="after")
     def _refuse_weak_secrets_in_production(self) -> "Settings":
         """Fail fast: a known/default secret must never guard real sessions.

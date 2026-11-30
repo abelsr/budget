@@ -139,6 +139,8 @@ jobs:
       MINIO_ROOT_USER: ci-dummy
       MINIO_ROOT_PASSWORD: ci-dummy-password
       POSTGRES_PASSWORD: ci-dummy-password
+      # Incluye el contenedor opcional de actualizaciones en el build.
+      COMPOSE_PROFILES: updater
     steps:
       - uses: actions/checkout@v7
 
@@ -147,7 +149,7 @@ jobs:
       # Valida que los Dockerfiles siguen construyendo (sin push). Cubre cosas
       # que los otros jobs no ven: el lock congelado del backend, el entrypoint
       # de migraciones y el build de nginx.
-      - name: Construir backend y frontend
+      - name: Construir backend, frontend y updater
         run: docker compose build
 
 # (issue #47: ruff + coverage + dependabot + backup verification)

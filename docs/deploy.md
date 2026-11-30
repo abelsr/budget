@@ -257,6 +257,47 @@ docker compose up -d --build
 docker compose ps
 ```
 
+**Updating from the app** (optional)
+
+With the `updater` compose profile on, the owner of the **first household** on
+the server sees **Ajustes → Servidor**: the installed version, the pending
+changes, and an **Actualizar** button. Nobody else sees the section.
+
+Pressing it runs, in order: `git fetch`, `scripts/backup.sh`,
+`git merge --ff-only` and `docker compose up -d --build --wait`. The app is
+unavailable for about a minute while the containers restart; the page follows
+the progress, shows the log if something fails, and offers to reload into the
+new version at the end. The updater also checks for new versions every 6 hours.
+
+Enable it with `scripts/install.sh` (it asks), or by hand in `.env`:
+
+```bash
+COMPOSE_PROFILES=updater            # keep other profiles, e.g. monitoring,updater
+UPDATER_TOKEN=<openssl rand -hex 32>
+BUDGET_DIR=/opt/services/budget     # absolute path of this checkout
+```
+
+Then `docker compose up -d --build`.
+
+How it works and what it can do:
+
+- The `updater` container mounts `/var/run/docker.sock`, which is
+  **equivalent to root on the host**, and the checkout at the same absolute
+  path as on the host, so compose resolves paths, bind mounts and the project
+  name exactly as when you run it by hand.
+- It publishes no port. It only answers the backend over the compose network,
+  and every request needs `UPDATER_TOKEN`. The backend only relays requests
+  from the instance admin.
+- Git runs as the owner of the checkout, so `.git` never ends up owned by
+  root, and the backups it creates are handed back to that user.
+- The merge is fast-forward only. If the server's checkout has its own commits
+  or edits, the update stops before touching the running app and the page says
+  so; resolve it with `git status` and update by hand.
+- If the update changes the updater itself, a short-lived sibling container
+  recreates it after the update finishes.
+- To turn it off, remove `updater` from `COMPOSE_PROFILES` and run
+  `docker compose --profile updater rm -sf updater`.
+
 **Reset a forgotten password** (there is no e-mail flow in v1):
 
 ```bash
@@ -291,3 +332,4 @@ as described below.
 - [ ] The nightly backup ran, `verify-restore.sh` passed, and a copy exists off the server.
 - [ ] The uptime monitor alerts when `/api/health` fails (stop the backend briefly to test it).
 - [ ] `reset-password` was tried once with a throwaway account.
+- [ ] If in-app updates are on: Ajustes → Servidor shows the version for the first household's owner only.

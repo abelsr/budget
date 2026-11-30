@@ -39,3 +39,11 @@ updates:
     labels:
       - "dependencies"
       - "docker"
+
+  - package-ecosystem: "docker"
+    directory: "/updater"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "docker"
