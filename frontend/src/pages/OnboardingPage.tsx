@@ -316,7 +316,7 @@ function AccountsStep() {
                 onClick={() => setKind(k)}
                 className={`pressable flex items-center gap-2 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors ${
                   kind === k
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-brand text-white"
                     : "bg-secondary text-secondary-foreground"
                 }`}
               >

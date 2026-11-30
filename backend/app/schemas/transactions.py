@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
+from app.schemas._validators import reject_null
 from app.schemas.attachments import AttachmentResponse
 from app.schemas.recurring import Frequency
 
@@ -77,6 +78,12 @@ class TransactionUpdate(_CamelModel):
     # When present, replaces the entire allocation set. [] converts a split
     # back to a regular transaction and therefore requires categoryId.
     splits: list[TransactionSplitInput] | None = None
+
+    # category_id admite null: el SPA lo manda así al convertir en dividido.
+    _not_null = reject_null(
+        "type", "amount", "account_id", "date",
+        "source_account_id", "destination_account_id", "splits",
+    )
 
 
 class TransactionOut(_CamelModel):

@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.schemas._validators import reject_null
+
 CategoryType = Literal["expense", "income"]
 
 _COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
@@ -25,6 +27,8 @@ class CategoryUpdate(_CamelModel):
     color: str | None = Field(default=None, pattern=_COLOR_PATTERN)
     type: CategoryType | None = None
     active: bool | None = None
+
+    _not_null = reject_null("name", "icon", "color", "type", "active")
 
 
 class CategoryOut(_CamelModel):

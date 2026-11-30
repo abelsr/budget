@@ -565,3 +565,50 @@ def test_report_export_validates_range_and_format(client, setup_data):
         params={"format": "zip", "from": "2026-02-01", "to": "2026-02-02"},
         headers=headers,
     ).status_code == 422
+
+
+@pytest.mark.parametrize("format", ["csv", "xlsx"])
+def test_report_export_neutralises_formula_cells(client, session, setup_data, format):
+    """Notas/categorías que empiezan con = + - @ tab o CR salen prefijadas con
+    ``'``; los montos siguen siendo numéricos."""
+    import csv as csv_module
+    from io import BytesIO, StringIO
+
+    from openpyxl import load_workbook
+
+    data = setup_data
+    data["cat_food"].name = "@SUM(A1)"
+    payloads = ['=HYPERLINK("http://x","y")', "+1+1", "-2+3", "\tcmd", "\rcmd", "normal"]
+    for index, note in enumerate(payloads):
+        tx = _add_transaction(session, household=data["household"], account=data["account"],
+                              category=data["cat_food"], member=data["user"],
+                              tx_type="expense", amount=10.0 + index, tx_date=date(2026, 2, 2))
+        tx.note = note
+    session.commit()
+    response = client.get(
+        "/reports/export",
+        params={"format": format, "from": "2026-02-01", "to": "2026-02-28"},
+        headers=_auth_headers(data["user"]),
+    )
+    assert response.status_code == 200
+    if format == "csv":
+        rows = list(csv_module.reader(StringIO(response.content.decode("utf-8-sig"))))
+        cells = [cell for row in rows for cell in row]
+        tx_rows = [row for row in rows if len(row) == 7 and row[0] == "2026-02-02"]
+        amounts = [row[2] for row in tx_rows]
+        assert all(float(amount) >= 10 for amount in amounts)
+    else:
+        workbook = load_workbook(BytesIO(response.content))
+        cells = [cell.value for sheet in workbook for row in sheet.iter_rows() for cell in row]
+        tx_rows = [
+            [cell.value for cell in row]
+            for row in workbook["Transactions"].iter_rows(min_row=2)
+        ]
+        assert all(isinstance(row[2], (int, float)) for row in tx_rows)
+    texts = [cell for cell in cells if isinstance(cell, str)]
+    for payload in payloads[:-1]:
+        assert payload not in texts
+        assert "'" + payload in texts
+    assert "normal" in texts
+    assert "'@SUM(A1)" in texts
+    assert "@SUM(A1)" not in texts

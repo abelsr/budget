@@ -1,43 +1,54 @@
 /**
- * Formato de moneda y fechas. La moneda del hogar es configurable;
- * por ahora el mock usa MXN.
+ * Formato de moneda y fechas. La moneda es la del hogar
+ * (`household.currencyCode`): `AppShell` la fija con `setMoneyCurrency` en
+ * cuanto carga el hogar. Fuera de la app (landing, onboarding) se usa MXN.
  */
 
-const MXN = new Intl.NumberFormat("es-MX", {
-  style: "currency",
-  currency: "MXN",
-})
+const DEFAULT_CURRENCY = "MXN"
+
+function buildFormatters(currency: string) {
+  const make = (options: Intl.NumberFormatOptions = {}) =>
+    new Intl.NumberFormat("es-MX", { style: "currency", currency, ...options })
+  return {
+    currency,
+    full: make(),
+    compact: make({ notation: "compact", maximumFractionDigits: 1 }),
+    // `Intl.NumberFormat` es caro de construir y Recharts invoca
+    // `formatMoneyCompact` muchas veces por render: se cachean ambos casos.
+    axisHigh: make({ notation: "compact", maximumFractionDigits: 0 }),
+    axisLow: make({ notation: "compact", maximumFractionDigits: 1 }),
+  }
+}
+
+let formatters = buildFormatters(DEFAULT_CURRENCY)
+
+/**
+ * Cambia la moneda de todos los montos. Ignora códigos vacíos o que `Intl`
+ * no reconoce (se queda la moneda actual). Devuelve la moneda vigente.
+ */
+export function setMoneyCurrency(code: string | null | undefined): string {
+  const next = (code ?? "").trim().toUpperCase() || DEFAULT_CURRENCY
+  if (next === formatters.currency) return next
+  try {
+    formatters = buildFormatters(next)
+  } catch {
+    // RangeError: código ISO 4217 inválido.
+  }
+  return formatters.currency
+}
+
+export function getMoneyCurrency(): string {
+  return formatters.currency
+}
 
 export function formatMoney(amount: number, compact = false): string {
-  if (compact && Math.abs(amount) >= 100_000) {
-    return new Intl.NumberFormat("es-MX", {
-      style: "currency",
-      currency: "MXN",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(amount)
-  }
-  return MXN.format(amount)
+  if (compact && Math.abs(amount) >= 100_000) return formatters.compact.format(amount)
+  return formatters.full.format(amount)
 }
 
 /** Monto corto para ejes y etiquetas de gráfica: `$1.2k`, `$850`. */
-// `Intl.NumberFormat` es caro de construir y Recharts invoca esto muchas veces
-// por render; cacheamos los dos casos (≥10k y <10k) a nivel de módulo.
-const compactFmtHigh = new Intl.NumberFormat("es-MX", {
-  style: "currency",
-  currency: "MXN",
-  notation: "compact",
-  maximumFractionDigits: 0,
-})
-const compactFmtLow = new Intl.NumberFormat("es-MX", {
-  style: "currency",
-  currency: "MXN",
-  notation: "compact",
-  maximumFractionDigits: 1,
-})
-
 export function formatMoneyCompact(amount: number): string {
-  return (Math.abs(amount) >= 10_000 ? compactFmtHigh : compactFmtLow).format(amount)
+  return (Math.abs(amount) >= 10_000 ? formatters.axisHigh : formatters.axisLow).format(amount)
 }
 
 const dayFmt = new Intl.DateTimeFormat("es-MX", {

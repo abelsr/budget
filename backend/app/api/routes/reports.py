@@ -27,6 +27,23 @@ _MIME_TYPES = {
 }
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutralise(value):
+    """Evita inyección de fórmulas al abrir el export en Excel/LibreOffice:
+    un texto que empieza con ``= + - @``, tab o CR (p. ej. una nota
+    ``=HYPERLINK(...)``) se prefija con ``'`` para que se muestre como texto.
+    Los números no se tocan: siguen siendo numéricos."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _safe_rows(rows):
+    return [[_neutralise(value) for value in row] for row in rows]
+
+
 def _summary_rows(report: RangeReport) -> list[list[str | float]]:
     return [[row.month, row.income, row.expense, row.net] for row in report.monthly]
 
@@ -67,11 +84,11 @@ def _csv_export(report: RangeReport) -> bytes:
     writer.writerow([])
     writer.writerow(["Gastos por categoría"])
     writer.writerow(["Categoría", "Total"])
-    writer.writerows(_category_rows(report))
+    writer.writerows(_safe_rows(_category_rows(report)))
     writer.writerow([])
     writer.writerow(["Movimientos detallados"])
     writer.writerow(["Fecha", "Tipo", "Monto", "Categoría", "Cuenta", "Miembro", "Nota"])
-    writer.writerows(_transaction_rows(report))
+    writer.writerows(_safe_rows(_transaction_rows(report)))
     return output.getvalue().encode("utf-8-sig")
 
 
@@ -91,7 +108,7 @@ def _xlsx_export(report: RangeReport) -> bytes:
     summary.append([])
     summary.append(["Gastos por categoría"])
     summary.append(["Categoría", "Total"])
-    for row in _category_rows(report):
+    for row in _safe_rows(_category_rows(report)):
         summary.append(row)
     for cell in summary[1] + summary[2] + summary[5] + summary[6] + summary[8 + len(report.monthly)] + summary[9 + len(report.monthly)]:
         cell.font = Font(bold=True)
@@ -103,7 +120,7 @@ def _xlsx_export(report: RangeReport) -> bytes:
 
     transactions = workbook.create_sheet("Transactions")
     transactions.append(["Fecha", "Tipo", "Monto", "Categoría", "Cuenta", "Miembro", "Nota"])
-    for row in _transaction_rows(report):
+    for row in _safe_rows(_transaction_rows(report)):
         transactions.append(row)
     for cell in transactions[1]:
         cell.font = Font(bold=True)

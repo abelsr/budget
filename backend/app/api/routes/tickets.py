@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUserDep, DbDep
 from app.config import settings
 from app.core.rate_limit import limiter
+from app.core.uploads import IMAGE_CONTENT_TYPES, normalise_content_type
 from app.models import Category
 from app.schemas.tickets import TicketScanResponse
 from app.services.vision import (
@@ -34,12 +35,14 @@ async def scan_ticket(
         settings.ticket_scan_window_seconds,
     )
 
-    if file.content_type is None or not file.content_type.startswith("image/"):
+    content_type = normalise_content_type(file.content_type)
+    if content_type not in IMAGE_CONTENT_TYPES:
         raise HTTPException(
             status_code=415, detail="El archivo debe ser una imagen"
         )
 
-    image_bytes = await file.read()
+    # MAX+1 bytes bastan para detectar el exceso sin leer todo el cuerpo.
+    image_bytes = await file.read(MAX_IMAGE_BYTES + 1)
     if len(image_bytes) > MAX_IMAGE_BYTES:
         raise HTTPException(
             status_code=413, detail="La imagen excede el límite de 10 MB"
@@ -60,7 +63,7 @@ async def scan_ticket(
     category_dicts = [{"id": c.id, "name": c.name} for c in categories]
 
     try:
-        result = await analyze_ticket(image_bytes, file.content_type, category_dicts)
+        result = await analyze_ticket(image_bytes, content_type, category_dicts)
     except TicketScanUnavailable:
         raise HTTPException(
             status_code=501,

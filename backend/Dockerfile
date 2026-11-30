@@ -9,6 +9,9 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /usr/local/bin/uv
 RUN useradd --create-home app
 
 WORKDIR /app
+# El venv va primero en PATH: `docker compose exec backend python -m app.cli ...`
+# usa así el intérprete con las dependencias, no el python del sistema.
+ENV PATH="/app/.venv/bin:$PATH"
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project

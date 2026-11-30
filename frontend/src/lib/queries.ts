@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { ApiError, apiFetch } from "@/lib/api"
+import { ApiError, apiFetch, isTransientHttpStatus } from "@/lib/api"
 import { useOffline, useOfflineTransactions } from "@/lib/offline"
+import { invalidateLedger, keys } from "@/lib/query-keys"
 import type {
   Account,
   Alert,
@@ -36,27 +37,7 @@ import type {
  * endpoints REST.
  */
 
-export const keys = {
-  accounts: ["accounts"] as const,
-  alerts: ["alerts"] as const,
-  categories: ["categories"] as const,
-  members: ["members"] as const,
-  transactions: ["transactions"] as const,
-  summary: ["summary", "month"] as const,
-  rangeSummary: ["summary", "range"] as const,
-  forecast: ["forecast"] as const,
-  household: ["household", "me"] as const,
-  invitations: ["household", "invitations"] as const,
-  recurringRules: ["recurring-rules"] as const,
-  budgets: ["budgets"] as const,
-  budgetsStatus: ["budgets", "status"] as const,
-  goals: ["goals"] as const,
-  importBatches: ["import", "batches"] as const,
-  importBatch: (id: string) => ["import", "batches", id] as const,
-  merchantRules: ["merchant-rules"] as const,
-  instalmentPlans: ["instalment-plans"] as const,
-  reconciliation: (accountId: string, id: string) => ["accounts", accountId, "reconciliations", id] as const,
-}
+export { invalidateLedger, keys, ledgerKeys } from "@/lib/query-keys"
 
 export interface MonthSummary {
   income: number
@@ -223,11 +204,17 @@ export function useMonthSummary() {
   })
 }
 
+/** Ambas fechas (ISO `YYYY-MM-DD`) presentes y `from` ≤ `to`. */
+export function isValidDateRange(from: string, to: string): boolean {
+  return Boolean(from && to) && from <= to
+}
+
 export function useRangeSummary(from: string, to: string) {
   return useQuery({
     queryKey: [...keys.rangeSummary, from, to],
     queryFn: () => apiFetch<RangeSummary>(`/summary/range?from=${from}&to=${to}`),
-    enabled: Boolean(from && to),
+    // Un rango invertido es un 422 seguro: no se pide.
+    enabled: isValidDateRange(from, to),
   })
 }
 
@@ -267,17 +254,7 @@ function importFormData(input: ImportPreviewInput | ImportCommitInput) {
 }
 
 function useImportInvalidator() {
-  const queryClient = useQueryClient()
-  return () => {
-    queryClient.invalidateQueries({ queryKey: keys.transactions })
-    queryClient.invalidateQueries({ queryKey: keys.accounts })
-    queryClient.invalidateQueries({ queryKey: keys.summary })
-    queryClient.invalidateQueries({ queryKey: keys.rangeSummary })
-    queryClient.invalidateQueries({ queryKey: keys.forecast })
-    queryClient.invalidateQueries({ queryKey: keys.budgets })
-    queryClient.invalidateQueries({ queryKey: keys.budgetsStatus })
-    queryClient.invalidateQueries({ queryKey: keys.importBatches })
-  }
+  return useLedgerInvalidator(keys.budgets, keys.importBatches)
 }
 
 /** Previsualiza bytes locales; el archivo no se persiste hasta el commit. */
@@ -383,7 +360,7 @@ export function useRemoveMember() {
 }
 
 export function useAddTransaction() {
-  const queryClient = useQueryClient()
+  const invalidate = useLedgerInvalidator(keys.recurringRules)
   const { queue } = useOffline()
   return useMutation({
     mutationFn: async (input: (NewTransaction | NewTransfer | NewSplitTransaction) & { offlineEligible?: boolean }) => {
@@ -396,24 +373,16 @@ export function useAddTransaction() {
           body: JSON.stringify(offlinePayload),
         })
       } catch (error) {
-        // Error de red (no ApiError) o 5xx del servidor → transitorio: se
-        // encola offline (issue #35 punto 2). Los 4xx son definitivos y se
-        // relanzan al usuario.
-        const transient = error instanceof ApiError ? error.status >= 500 : true
+        // Error de red (no ApiError), 5xx, 401, 408 o 429 → transitorio: se
+        // encola offline (issue #35 punto 2). El resto de 4xx son definitivos
+        // y se relanzan al usuario.
+        const transient = error instanceof ApiError ? isTransientHttpStatus(error.status) : true
         if (!("repeat" in payload && payload.repeat) && offlineEligible && transient) return queue(offlinePayload as Parameters<typeof queue>[0])
         throw error
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.transactions })
-      queryClient.invalidateQueries({ queryKey: keys.accounts })
-      queryClient.invalidateQueries({ queryKey: keys.summary })
-      queryClient.invalidateQueries({ queryKey: keys.budgetsStatus })
-      queryClient.invalidateQueries({ queryKey: keys.rangeSummary })
-      queryClient.invalidateQueries({ queryKey: keys.forecast })
-      // Con `repeat` el backend crea también la regla
-      queryClient.invalidateQueries({ queryKey: keys.recurringRules })
-    },
+    // Con `repeat` el backend crea también la regla
+    onSuccess: invalidate,
   })
 }
 
@@ -468,6 +437,12 @@ function useInvalidator(...queryKeys: readonly (readonly string[])[]) {
   return () => queryKeys.forEach((key) => queryClient.invalidateQueries({ queryKey: key }))
 }
 
+/** `invalidateLedger` + claves extra, listo para `onSuccess`. */
+function useLedgerInvalidator(...extra: readonly (readonly string[])[]) {
+  const queryClient = useQueryClient()
+  return () => invalidateLedger(queryClient, ...extra)
+}
+
 export function useCreateAccount() {
   const invalidate = useInvalidator(keys.accounts, keys.forecast)
   return useMutation({
@@ -504,7 +479,8 @@ export function useCreateCategory() {
 }
 
 export function useUpdateCategory() {
-  const invalidate = useInvalidator(keys.categories)
+  // Archivar/renombrar cambia lo que muestran presupuestos y reportes.
+  const invalidate = useLedgerInvalidator(keys.categories, keys.budgets)
   return useMutation({
     mutationFn: ({ id, ...input }: Partial<CategoryInput & { active: boolean }> & { id: string }) =>
       apiFetch<Category>(`/categories/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
@@ -513,7 +489,9 @@ export function useUpdateCategory() {
 }
 
 export function useDeleteCategory() {
-  const invalidate = useInvalidator(keys.categories)
+  // El backend borra también los presupuestos y reglas de comercio de la
+  // categoría; sus movimientos cambian de categoría en los resúmenes.
+  const invalidate = useLedgerInvalidator(keys.categories, keys.budgets, keys.merchantRules)
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/categories/${id}`, { method: "DELETE" }),
     onSuccess: invalidate,
@@ -521,14 +499,7 @@ export function useDeleteCategory() {
 }
 
 export function useUpdateTransaction() {
-  const invalidate = useInvalidator(
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.budgetsStatus,
-    keys.rangeSummary,
-    keys.forecast,
-  )
+  const invalidate = useLedgerInvalidator()
   return useMutation({
     mutationFn: ({ id, ...input }: { id: string } & Record<string, unknown>) =>
       apiFetch<Transaction>(`/transactions/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
@@ -537,14 +508,7 @@ export function useUpdateTransaction() {
 }
 
 export function useDeleteTransaction() {
-  const invalidate = useInvalidator(
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.budgetsStatus,
-    keys.rangeSummary,
-    keys.forecast,
-  )
+  const invalidate = useLedgerInvalidator()
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/transactions/${id}`, { method: "DELETE" }),
     onSuccess: invalidate,
@@ -552,14 +516,7 @@ export function useDeleteTransaction() {
 }
 
 export function useRestoreTransaction() {
-  const invalidate = useInvalidator(
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.budgetsStatus,
-    keys.rangeSummary,
-    keys.forecast,
-  )
+  const invalidate = useLedgerInvalidator()
   return useMutation({
     mutationFn: (id: string) => apiFetch<Transaction>(`/transactions/${id}/restore`, { method: "POST" }),
     onSuccess: invalidate,
@@ -573,7 +530,10 @@ export function useCreateReconciliation() {
       apiFetch<ReconciliationSession>(`/accounts/${accountId}/reconciliations`, {
         method: "POST", body: JSON.stringify({ statementDate, statementBalance }),
       }),
-    onSuccess: (session) => queryClient.invalidateQueries({ queryKey: keys.reconciliation(session.accountId, session.id) }),
+    onSuccess: (session) => {
+      void queryClient.invalidateQueries({ queryKey: keys.reconciliation(session.accountId, session.id) })
+      void queryClient.invalidateQueries({ queryKey: keys.accounts })
+    },
   })
 }
 
@@ -586,9 +546,13 @@ export function useReconciliation(accountId: string | null, id: string | null) {
 }
 
 export function useToggleReconciliation() {
+  // Cambia `reconciliationStatus` de un movimiento (y la sesión que lo
+  // contiene, bajo `keys.accounts`).
+  const invalidate = useLedgerInvalidator()
   return useMutation({
     mutationFn: ({ transactionId, reconciled }: { transactionId: string; reconciled: boolean }) =>
       apiFetch(`/transactions/${transactionId}/reconciliation`, { method: "POST", body: JSON.stringify({ reconciled }) }),
+    onSuccess: invalidate,
   })
 }
 
@@ -597,10 +561,8 @@ export function useCompleteReconciliation() {
   return useMutation({
     mutationFn: ({ accountId, id }: { accountId: string; id: string }) =>
       apiFetch<ReconciliationSession>(`/accounts/${accountId}/reconciliations/${id}/complete`, { method: "POST" }),
-    onSuccess: (session) => {
-      queryClient.invalidateQueries({ queryKey: keys.reconciliation(session.accountId, session.id) })
-      queryClient.invalidateQueries({ queryKey: keys.transactions })
-    },
+    // La sesión vive bajo `keys.accounts`, que el ledger ya invalida.
+    onSuccess: () => invalidateLedger(queryClient),
   })
 }
 
@@ -625,13 +587,7 @@ export function useRecurringRules() {
  * que también se invaliden movimientos, saldos y resumen.
  */
 export function useUpdateRecurringRule() {
-  const invalidate = useInvalidator(
-    keys.recurringRules,
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.forecast,
-  )
+  const invalidate = useLedgerInvalidator(keys.recurringRules)
   return useMutation({
     mutationFn: ({
       id,
@@ -649,13 +605,7 @@ export function useUpdateRecurringRule() {
 
 /** Borra la regla. Las transacciones ya generadas se quedan, sin el badge. */
 export function useDeleteRecurringRule() {
-  const invalidate = useInvalidator(
-    keys.recurringRules,
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.forecast,
-  )
+  const invalidate = useLedgerInvalidator(keys.recurringRules)
   return useMutation({
     mutationFn: (id: string) =>
       apiFetch<void>(`/recurring-rules/${id}`, { method: "DELETE" }),
@@ -695,14 +645,7 @@ export function useReadAlerts() {
 }
 
 export function useGenerateAlertRecurring() {
-  const invalidate = useInvalidator(
-    keys.alerts,
-    keys.recurringRules,
-    keys.transactions,
-    keys.accounts,
-    keys.summary,
-    keys.budgetsStatus,
-  )
+  const invalidate = useLedgerInvalidator(keys.recurringRules)
   return useMutation({
     mutationFn: (id: string) => apiFetch<{ generated: number }>(`/alerts/${id}/generate`, { method: "POST" }),
     onSuccess: invalidate,
@@ -830,12 +773,12 @@ export function useDeleteGoal() {
 export function useInstalmentPlans(sourceTransactionId?: string) {
   return useQuery({
     // Con filtro, la clave es `["instalment-plans", "by-transaction", <id>]`:
-    // un prefijo de `keys.instalmentPlans` (["instalment-plans"]), así las
+    // empieza con `keys.instalmentPlans` (["instalment-plans"]), así las
     // invalidaciones por `keys.instalmentPlans` (crear/pagar/pausar/cancelar)
     // la refrescan igual que a la lista completa — evita datos MSI obsoletos
     // en la hoja de detalle tras mutaciones (issue #44).
     queryKey: sourceTransactionId
-      ? [keys.instalmentPlans, "by-transaction", sourceTransactionId]
+      ? keys.instalmentPlansByTransaction(sourceTransactionId)
       : keys.instalmentPlans,
     queryFn: () =>
       apiFetch<InstalmentPlan[]>(
@@ -848,7 +791,7 @@ export function useInstalmentPlans(sourceTransactionId?: string) {
 
 export function useInstalmentPlan(id: string | undefined) {
   return useQuery({
-    queryKey: ["instalment-plans", id] as const,
+    queryKey: keys.instalmentPlan(id ?? "pending"),
     enabled: !!id,
     queryFn: () => apiFetch<InstalmentPlan>(`/instalment-plans/${id}`),
   })
@@ -858,14 +801,7 @@ function useInstalmentInvalidate() {
   // Plans never move balances by themselves, but "record payment now"
   // creates a transfer, so accounts, transactions and the forecast
   // (which lists instalment due dates) are invalidated as well.
-  return useInvalidator(
-    keys.instalmentPlans,
-    keys.accounts,
-    keys.transactions,
-    keys.forecast,
-    keys.alerts,
-    keys.summary,
-  )
+  return useLedgerInvalidator()
 }
 
 export function useCreateInstalmentPlan() {

@@ -54,7 +54,7 @@ export function AccountsPage() {
             action={
               <button
                 onClick={openCreate}
-                className="pressable rounded-full bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground"
+                className="pressable rounded-full bg-brand px-5 py-2.5 text-[14px] font-semibold text-white"
               >
                 Crear cuenta
               </button>

@@ -484,3 +484,55 @@ def test_import_preview_batches_duplicate_query(client, session, world):
     assert len(response.json()["rows"]) == 5
     # El N+1 (1 query de duplicado por fila) queda eliminado.
     assert per_row == [], f"Se detectaron queries N+1 de duplicado por fila: {per_row}"
+
+
+def test_import_commit_keeps_identical_rows_within_one_file(client, session, world):
+    """Dos filas idénticas en un archivo son dos movimientos; re-importar el
+    archivo sigue detectándose como duplicado."""
+    account = create_account(client, world["headers1"])
+    twice = b"Fecha,Importe,Concepto\n01/08/2026,(20.00),Cafe\n01/08/2026,(20.00),Cafe\n"
+    preview = _csv_upload(client, "/import/preview", world["headers1"], account["id"], twice)
+    rows = preview.json()["rows"]
+    assert rows[1]["duplicateReasons"] == ["file"]
+    assert rows[0]["selected"] and rows[1]["selected"]
+    first = _csv_upload(
+        client, "/import/commit", world["headers1"], account["id"], twice,
+        mapping=_mapping(), dateFormat="DD/MM/YYYY", selectedPositions="[1,2]",
+    )
+    assert first.status_code == 201, first.text
+    assert first.json()["importedCount"] == 2
+    assert first.json()["skippedCount"] == 0
+    assert session.query(Transaction).filter_by(note="Cafe").count() == 2
+
+    again = _csv_upload(client, "/import/preview", world["headers1"], account["id"], twice)
+    assert all("fingerprint" in row["duplicateReasons"] for row in again.json()["rows"])
+    assert not any(row["selected"] for row in again.json()["rows"])
+    retry = _csv_upload(
+        client, "/import/commit", world["headers1"], account["id"], twice,
+        mapping=_mapping(), dateFormat="DD/MM/YYYY", selectedPositions="[1,2]",
+    )
+    assert retry.json()["importedCount"] == 0
+    assert retry.json()["skippedCount"] == 2
+
+    # Un archivo con una tercera repetición solo importa la nueva.
+    thrice = twice + b"01/08/2026,(20.00),Cafe\n"
+    third = _csv_upload(
+        client, "/import/commit", world["headers1"], account["id"], thrice,
+        mapping=_mapping(), dateFormat="DD/MM/YYYY", selectedPositions="[1,2,3]",
+    )
+    assert third.json()["importedCount"] == 1
+    assert third.json()["skippedCount"] == 2
+
+
+def test_import_fingerprint_first_occurrence_matches_legacy_format():
+    """n=0 produce la huella del formato anterior (sin sufijo)."""
+    import hashlib
+    from decimal import Decimal
+
+    from app.api.routes.imports import _fingerprint
+
+    row = {"date": date(2026, 8, 1), "amount": Decimal("-20.00"), "description": "Cafe"}
+    legacy = hashlib.sha256(b"2026-08-01|-20.0000|Cafe").hexdigest()
+    assert _fingerprint(row) == legacy
+    assert _fingerprint(row, 0) == legacy
+    assert _fingerprint(row, 1) != legacy

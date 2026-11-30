@@ -138,6 +138,7 @@ jobs:
       JWT_SECRET: ci-dummy-not-a-real-secret-0000000000
       MINIO_ROOT_USER: ci-dummy
       MINIO_ROOT_PASSWORD: ci-dummy-password
+      POSTGRES_PASSWORD: ci-dummy-password
     steps:
       - uses: actions/checkout@v7
 

@@ -195,3 +195,12 @@ export async function apiFetchBlob(path: string): Promise<Blob> {
   if (!res.ok) throw await parseError(res)
   return res.blob()
 }
+
+/**
+ * Un error HTTP es transitorio si reintentar más tarde puede funcionar: 5xx,
+ * 408 (timeout), 429 (rate limit) y 401 (sesión caducada: se reintenta tras
+ * volver a iniciar sesión). El resto de 4xx son definitivos.
+ */
+export function isTransientHttpStatus(status: number): boolean {
+  return status >= 500 || status === 401 || status === 408 || status === 429
+}

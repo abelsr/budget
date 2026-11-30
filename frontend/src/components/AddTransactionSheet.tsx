@@ -18,6 +18,7 @@ import {
   useDeleteTransaction,
   useUploadAttachment,
 } from "@/lib/queries"
+import { currentFocusedElement, returnFocusTo } from "@/lib/focus"
 import { springIndicator } from "@/lib/springs"
 import { parseAmount, toISODate } from "@/lib/format"
 import { useSnackbar } from "@/components/ui/snackbar"
@@ -66,7 +67,11 @@ export function QuickAddButton() {
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [type, setType] = useState<TransactionType>("expense")
+  // Quien abrió el sheet (FAB, botón "Registrar", acceso rápido…): recibe el
+  // foco de vuelta al cerrar, también con Escape.
+  const openerRef = useRef<HTMLElement | null>(null)
   const openSheet = useCallback((nextType: TransactionType = "expense") => {
+    openerRef.current = currentFocusedElement()
     setType(nextType)
     setOpen(true)
   }, [])
@@ -77,12 +82,12 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         type="button"
         onClick={() => openSheet()}
         aria-label="Registrar movimiento"
-        className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 md:hidden"
+        className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 md:hidden"
       >
         <Plus size={28} strokeWidth={2.5} />
       </button>
       <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-        <DrawerContent className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
+        <DrawerContent finalFocus={returnFocusTo(openerRef)} className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
           {open && <AddTransactionForm key={type} initialType={type} onDone={() => setOpen(false)} />}
         </DrawerContent>
       </Drawer>
@@ -96,7 +101,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
   const addTransaction = useAddTransaction()
   const deleteTransaction = useDeleteTransaction()
   const showSnackbar = useSnackbar()
-  const { discard } = useOffline()
+  const { undoQueued } = useOffline()
   const uploadAttachment = useUploadAttachment()
 
   const [type, setType] = useState<TransactionType>(initialType)
@@ -141,13 +146,17 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
   const isSaving = addTransaction.isPending || uploadAttachment.isPending
 
   // "Deshacer" tras el registro rápido: descarta del outbox si quedó sin
-  // sincronizar, o borra la fila si ya está en el servidor. Con "repetir"
+  // sincronizar (y borra la copia del servidor si la flush ya la envió), o
+  // borra la fila si se guardó directo en el servidor. Con "repetir"
   // no se ofrece: la regla recurrente quedaría huérfana.
   function announceCreated(created: Transaction, repeatValue: Frequency | null) {
     if (repeatValue) return
     const undo = () => {
       if (created.id.startsWith("pending:")) {
-        void discard(created.id.slice("pending:".length))
+        void undoQueued(created.id.slice("pending:".length)).catch((error: unknown) => {
+          console.error("No se pudo deshacer el movimiento:", error)
+          showSnackbar({ message: "No se pudo deshacer el movimiento" })
+        })
       } else {
         deleteTransaction.mutate(created.id)
       }
@@ -275,7 +284,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
                 setCategoryId(null)
                 if (!splitMode) setSplits([{ categoryId: "", amountText: "" }, { categoryId: "", amountText: "" }])
               }}
-              className={`pressable rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+              className={`pressable rounded-full px-3 py-1.5 text-[12px] font-semibold ${splitMode ? "bg-brand text-white" : "bg-secondary text-secondary-foreground"}`}
             >
               Dividir por categorías
             </button>
@@ -406,7 +415,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
               aria-pressed={repeat === option.value}
               className={`pressable flex-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
                 repeat === option.value
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-brand text-white"
                   : "bg-secondary text-secondary-foreground"
               }`}
             >

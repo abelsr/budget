@@ -47,6 +47,23 @@ in-memory SQLite database (faster and isolated). Migration tests use PostgreSQL.
 uv run pytest               # 78 tests, in-memory SQLite
 ```
 
+## Admin CLI: password reset
+
+v1 has no email-based recovery. An admin resets a password from the server:
+
+```bash
+# Generates a random password and prints it once
+docker compose exec backend python -m app.cli reset-password someone@example.com
+
+# Or set a specific one (min 8 chars) read from stdin, not echoed
+printf '%s\n' 'new-password' | docker compose exec -T backend \
+  python -m app.cli reset-password someone@example.com --stdin
+```
+
+It only changes the password hash (email is matched case-insensitively) and
+revokes all of that user's refresh tokens, so every device must log in again.
+Locally: `uv run python -m app.cli reset-password <email>`.
+
 ## Docker (full stack from the repo root)
 
 ```bash

@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
+from app.schemas._validators import reject_null
+
 AccountKind = Literal["cash", "debit", "credit", "savings"]
 
 #: Emisor de la tarjeta (para el widget tipo wallet). "other" = no reconocida.
@@ -57,6 +59,7 @@ class AccountUpdate(_CamelModel):
     payment_due_days: int | None = Field(default=None, ge=1, le=60)
 
     _clean_bank = field_validator("bank")(_clean_optional)
+    _not_null = reject_null("name", "kind", "opening_balance", "is_personal")
 
     @field_validator("last_four")
     @classmethod
