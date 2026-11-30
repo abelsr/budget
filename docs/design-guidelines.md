@@ -62,42 +62,56 @@ variant from the brand sheet).
 Never write a hex in a component. Components consume the semantic layer; only
 `index.css` knows hexes.
 
-### Light (page plane `#EFF6FF`, card `#FFFFFF`)
+### Light (page plane `#F2F3F5`, card `#FFFFFF`)
+
+Neutral greys instead of a blue-tinted plane (2026-11 refresh): the brand blue
+is reserved for the hero card and actions, so it reads as a signal rather than
+as wallpaper.
 
 | Token | Hex | Contrast | Meaning |
 |---|---|---|---|
-| `--background` | `#EFF6FF` | — | page plane, tinted so white cards read as raised |
+| `--background` | `#F2F3F5` | — | page plane, neutral so white cards read as raised |
 | `--card` | `#FFFFFF` | — | any content surface |
-| `--foreground` | `#0F172A` | 17.9:1 on card | primary ink |
-| `--muted-foreground` | `#5A6B85` | 5.4:1 card / 5.0:1 page | labels, metadata, axis text |
-| `--secondary` | `#DCE7FA` | — | chips, inputs, progress tracks |
-| `--border` | `rgba(15,23,42,.10)` | — | hairlines only, never a container outline |
-| `--primary` | `#2563EB` | 5.2:1 | primary action, active nav, link |
+| `--foreground` | `#0B0D12` | 19.4:1 on card | primary ink |
+| `--muted-foreground` | `#5B6170` | 6.2:1 card / 5.6:1 page / 5.3:1 secondary | labels, metadata, axis text |
+| `--secondary` | `#ECEEF2` | — | chips, inputs, progress tracks, inset rows |
+| `--border` | `rgba(11,13,18,.08)` | — | hairlines only, never a container outline |
+| `--primary` | `#2563EB` | 5.2:1 | primary action, link |
 | `--primary-strong` | `#1D4ED8` | 6.7:1 | pressed/hover, gradient end |
 | `--primary-soft` | `#DBEAFE` | — | tinted wash behind primary content |
 | `--income` | `#15803D` | 5.0:1 | money in |
 | `--expense` | `#DC2626` | 4.8:1 | money out, over budget |
 | `--warning` | `#B45309` | 5.0:1 | 75–99% of a budget |
 
-### Dark (page plane `#070C16`, card `#121A2B`)
+### Dark (page plane `#050506`, card `#141417`)
 
-Dark is a **selected** set of steps, not an inversion. The plane is deep navy
-rather than pure black so translucent materials have something to blur.
+Near-black plane with charcoal cards (2026-11 refresh, replacing the navy
+`#070C16`/`#121A2B` set). The plane is not pure `#000` so the translucent tab
+bar still has something to blur; cards are separated by a 7% white hairline.
 
 | Token | Hex | Contrast on card |
 |---|---|---|
-| `--background` | `#070C16` | — |
-| `--card` | `#121A2B` | — |
-| `--foreground` | `#E7EDF8` | 14.8:1 |
-| `--muted-foreground` | `#94A3B8` | 6.8:1 |
-| `--secondary` | `#1E293B` | — |
-| `--border` | `rgba(148,163,184,.18)` | — |
-| `--primary` | `#5B8DEF` | 5.4:1 |
+| `--background` | `#050506` | — |
+| `--card` | `#141417` | — |
+| `--popover` | `#1A1A1E` | — |
+| `--foreground` | `#F4F4F5` | 16.7:1 |
+| `--muted-foreground` | `#A1A1AA` | 7.2:1 (6.2:1 on secondary) |
+| `--secondary` | `#222227` | — |
+| `--border` | `rgba(255,255,255,.07)` | — |
+| `--primary` | `#5B8DEF` | 5.7:1 |
 | `--primary-strong` | `#7BA5F5` | — |
 | `--primary-soft` | `rgba(91,141,239,.16)` | — |
-| `--income` | `#34D399` | 9.0:1 |
-| `--expense` | `#FB7185` | 6.5:1 |
-| `--warning` | `#FBBF24` | 10.4:1 |
+| `--income` | `#34D399` | 9.6:1 |
+| `--expense` | `#FB7185` | 6.8:1 |
+| `--warning` | `#FBBF24` | 11.0:1 |
+
+### Hero card
+
+`.hero-card` renders the household balance as a physical card: a
+`--hero-from → --hero-via → --hero-to` brand gradient with a `--hero-glow`
+corner light and a faint sheen. Text on it is always white (the lightest
+gradient stop still gives ≥ 4.5:1 for 13px+ medium text). Only one hero card
+per screen.
 
 Filled primary buttons keep `#2563EB` with white text in **both** modes (5.2:1);
 `--primary` is the *ink/tint* token and lightens in dark so text and icons stay
@@ -306,25 +320,33 @@ answer one of them does not belong on it.
 
 ```
 mobile (1 col)                desktop ≥1024px (12 col)
-┌────────────────────┐        ┌────────────────┬───────────┐
-│ hero balance       │        │ hero balance   │ flow card │  1
-├────────────────────┤        │  (7 col)       │  (5 col)  │
-│ flow card          │        ├────────────────┴───────────┤
-├────────────────────┤        │ pace chart (12 col)        │  2
-│ pace chart         │        ├────────────────┬───────────┤
-├────────────────────┤        │ recent (7 col) │ donut     │  3
-│ scanner CTA        │        │ accounts       │ budgets   │
-├────────────────────┤        │                │ scanner   │
-│ donut              │        └────────────────┴───────────┘
-├────────────────────┤
-│ budgets            │        Mobile order is by urgency;
-├────────────────────┤        desktop keeps analysis in the
-│ recent             │        right rail so the left column
-└────────────────────┘        stays a single reading path.
+┌────────────────────┐        ┌──────────────┬──────────────────┐
+│ top bar: avatar ·  │        │ hero card    │ month spend      │  1
+│   scan · alerts    │        │ (5 col)      │ (7 col)          │
+├────────────────────┤        │ quick actions│                  │
+│ hero card          │        ├──────────────┴─────┬────────────┤
+├────────────────────┤        │ income vs expenses │ accounts   │  2
+│ quick actions (4)  │        │ (7 col)            │ (5 col)    │
+├────────────────────┤        ├──────────────┬─────┴────────────┤
+│ month spend        │        │ recent (5)   │ forecast (7)     │  3
+├────────────────────┤        └──────────────┴──────────────────┘
+│ income vs expenses │
+├────────────────────┤        Quick actions: Gasto · Ingreso ·
+│ accounts           │        Transferir · Escanear. Each opens
+├────────────────────┤        the quick-entry sheet preset to
+│ recent · forecast  │        that type (`useQuickAdd(type)`).
+└────────────────────┘
 ```
 
-The accounts card is desktop-only: on mobile the hero's chips already list
-every account, and repeating them costs a screenful.
+- **Month spend** shows the month total (cents dimmed), the daily average, a
+  segmented bar of the top four categories plus "Otros", and the share of the
+  month's budgets already used (green < 80 %, amber 80–99 %, red ≥ 100 %).
+- **Income vs expenses** always shows six months from `/summary/range`
+  (months without movements render as zero), never derived from the capped
+  transaction list.
+- Mobile navigation is five tabs: Inicio · Movimientos · Cuentas · Reportes ·
+  Ajustes. Presupuestos, Metas, Categorías and Importar are reached from
+  Ajustes. The active tab uses `--foreground`, not `--primary`.
 
 ### Rules specific to this screen
 

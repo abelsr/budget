@@ -6,10 +6,7 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -17,7 +14,9 @@ import {
   YAxis,
 } from "recharts"
 import {
-  ChevronDown,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
   CreditCard,
   Eye,
   EyeOff,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react"
 
 import { TicketScannerButton } from "@/components/TicketScanner"
+import { useQuickAdd } from "@/components/AddTransactionSheet"
 import { BudgetBar } from "@/components/BudgetBar"
 import { BudgetFormSheet } from "@/components/BudgetFormSheet"
 import { TransactionItem } from "@/components/TransactionItem"
@@ -37,24 +37,30 @@ import { CategoryIcon } from "@/components/CategoryIcon"
 import { SavingsGoalContributionSheet, SavingsGoalFormSheet } from "@/components/SavingsGoalSheets"
 import { useAuth } from "@/lib/auth"
 import { CHART_OTHER, CHART_PALETTE_LIGHT, seriesColor } from "@/lib/chart-colors"
-import { formatMoney, formatMoneyCompact, formatShortDate, formatWeekdayShort, monthLabel } from "@/lib/format"
+import { formatMoney, formatMoneyCompact, formatShortDate, formatWeekdayShort, monthLabel, toISODate } from "@/lib/format"
 import {
   useAccounts,
   useBudgetsStatus,
   useCategories,
   useForecast,
+  useHousehold,
   useMembers,
   useMonthSummary,
+  useRangeSummary,
   useTransactions,
   useUpdateGoal,
+  type RangeSummary,
 } from "@/lib/queries"
 import { useTheme } from "@/lib/theme"
 import type { Account, Budget, BudgetStatus, Category, Forecast, Member, SavingsGoal, Transaction } from "@/lib/types"
 
 const kindIcon = { cash: Wallet, debit: Landmark, credit: CreditCard, savings: PiggyBank }
-const MAX_SLICES = 6
+const kindLabel = { cash: "Efectivo", debit: "Débito", credit: "Crédito", savings: "Ahorro" }
+const MAX_SLICES = 4
 const MAX_UPCOMING_ROWS = 4
+const ANALYTICS_MONTHS = 6
 const DISMISSED_GOAL_CELEBRATIONS_KEY = "ff-dismissed-goal-celebrations"
+const BALANCES_VISIBLE_KEY = "ff-balances-visible"
 
 const container = {
   hidden: {},
@@ -66,37 +72,61 @@ const item = {
 }
 
 export function DashboardPage() {
-  const [balancesVisible, setBalancesVisible] = useState(true)
+  const [balancesVisible, setBalancesVisible] = useBalancesVisible()
   const { session } = useAuth()
+  const { data: household } = useHousehold()
   const { data: accounts = [] } = useAccounts()
   const { data: categories = [] } = useCategories()
   const { data: members = [] } = useMembers()
   const { data: transactions = [] } = useTransactions()
   const { data: summary } = useMonthSummary()
+  const { data: budgetStatuses = [] } = useBudgetsStatus()
   const { data: forecast } = useForecast()
   const slices = useSlices(summary?.byCategory, categories)
+  const concealed = !balancesVisible
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-3 lg:gap-4">
       <motion.header variants={item} className="px-1">
-        <p className="hidden text-[13px] font-medium text-muted-foreground lg:block">{monthLabel()}</p>
-        <p className="text-[13px] font-medium text-foreground lg:hidden">Hola, {firstName(session?.name)} <span aria-hidden="true">👋</span></p>
-        <h1 className="mt-0.5 text-[23px] font-bold tracking-tight lg:text-[20px]">Resumen</h1>
+        <p className="text-[13px] font-medium text-muted-foreground">{monthLabel()}</p>
+        <h1 className="mt-0.5 text-[24px] font-semibold tracking-tight lg:text-[22px]">Hola, {firstName(session?.name) || "de nuevo"}</h1>
       </motion.header>
 
       <div className="grid gap-3 lg:grid-cols-12 lg:gap-4">
-        <div className="min-w-0 lg:col-span-4"><BalanceCard accounts={accounts} visible={balancesVisible} onVisibilityChange={() => setBalancesVisible((current) => !current)} /></div>
-        <div className="min-w-0 lg:col-span-4"><AccountsCard accounts={accounts} concealed={!balancesVisible} /></div>
-        <div className="min-w-0 lg:col-span-4"><FlowChart income={summary?.income ?? 0} expense={summary?.expense ?? 0} transactions={transactions} concealed={!balancesVisible} /></div>
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:gap-4">
+          <BalanceCard accounts={accounts} householdName={household?.name} visible={balancesVisible} onVisibilityChange={() => setBalancesVisible(!balancesVisible)} />
+          <QuickActions />
+        </div>
+        <div className="min-w-0 lg:col-span-7"><SpendingCard expense={summary?.expense ?? 0} slices={slices} statuses={budgetStatuses} concealed={concealed} /></div>
 
-        <div className="min-w-0 lg:col-span-5"><CategoryCard slices={slices} total={summary?.expense ?? 0} concealed={!balancesVisible} /></div>
-        <div className="min-w-0 lg:col-span-4"><RecentCard transactions={transactions} categories={categories} accounts={accounts} members={members} concealed={!balancesVisible} /></div>
-        <motion.div variants={item} className="min-w-0 lg:col-span-3"><TicketScannerButton /></motion.div>
+        <div className="min-w-0 lg:col-span-7"><AnalyticsCard concealed={concealed} /></div>
+        <div className="min-w-0 lg:col-span-5"><AccountsCard accounts={accounts} concealed={concealed} /></div>
 
-        <div className="min-w-0 lg:col-span-12"><ForecastCard forecast={forecast} concealed={!balancesVisible} /></div>
+        <div className="min-w-0 lg:col-span-5"><RecentCard transactions={transactions} categories={categories} accounts={accounts} members={members} concealed={concealed} /></div>
+        <div className="min-w-0 lg:col-span-7"><ForecastCard forecast={forecast} concealed={concealed} /></div>
       </div>
     </motion.div>
   )
+}
+
+/** Balance visibility survives reloads; storage failures fall back to visible. */
+function useBalancesVisible(): [boolean, (visible: boolean) => void] {
+  const [visible, setVisible] = useState(() => {
+    try {
+      return localStorage.getItem(BALANCES_VISIBLE_KEY) !== "false"
+    } catch {
+      return true
+    }
+  })
+  function update(next: boolean) {
+    setVisible(next)
+    try {
+      localStorage.setItem(BALANCES_VISIBLE_KEY, String(next))
+    } catch {
+      // Private browsing: keep the in-memory value only.
+    }
+  }
+  return [visible, update]
 }
 
 export function BudgetsCard({ budgets, categories, concealed }: { budgets: Budget[]; categories: Category[]; concealed: boolean }) {
@@ -130,72 +160,206 @@ function maskedMoney(amount: number, concealed: boolean) {
   return concealed ? "••••••" : formatMoney(amount)
 }
 
-function BalanceCard({ accounts, visible, onVisibilityChange }: { accounts: Account[]; visible: boolean; onVisibilityChange: () => void }) {
-  const householdTotal = accounts.filter((account) => !account.isPersonal).reduce((sum, account) => sum + account.balance, 0)
+/** Large money figure with the cents dimmed ("$13,984" + ".73"). */
+function HeroMoney({ amount, concealed, className = "" }: { amount: number; concealed: boolean; className?: string }) {
+  if (concealed) return <span className={`tnum ${className}`}>••••••••</span>
+  const text = formatMoney(amount)
+  const dot = text.lastIndexOf(".")
+  return <span className={`tnum ${className}`}>{dot === -1 ? text : <>{text.slice(0, dot)}<span className="money-cents">{text.slice(dot)}</span></>}</span>
+}
+
+function BalanceCard({ accounts, householdName, visible, onVisibilityChange }: { accounts: Account[]; householdName?: string; visible: boolean; onVisibilityChange: () => void }) {
+  const shared = accounts.filter((account) => !account.isPersonal)
+  const householdTotal = shared.reduce((sum, account) => sum + account.balance, 0)
   const personalTotal = accounts.reduce((sum, account) => sum + account.balance, 0)
-  const shown = visible ? formatMoney(householdTotal) : "••••••••"
+  const cards = accounts.filter((account) => account.kind === "credit" && account.lastFour)
 
   return (
-    <motion.section variants={item} className="surface-brand dashboard-balance relative min-h-40 overflow-hidden p-4 lg:min-h-47 lg:p-4.5">
-      <svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-23 w-full text-primary-foreground/35">
-        <path d="M0 77 Q 45 86, 82 65 T 150 48 T 223 55 T 287 24 T 347 52 T 400 45" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <path d="M0 77 Q 45 86, 82 65 T 150 48 T 223 55 T 287 24 T 347 52 T 400 45 L400 100 L0 100 Z" fill="currentColor" opacity="0.22" />
-      </svg>
-      <div className="relative">
-        <div className="flex items-center justify-between">
-          <p className="text-[12px] font-medium text-primary-foreground/85">Saldo del hogar</p>
-          <button onClick={onVisibilityChange} aria-label={visible ? "Ocultar saldos" : "Mostrar saldos"} className="pressable flex size-8 items-center justify-center rounded-full text-primary-foreground/90 hover:bg-primary-foreground/10">
-            {visible ? <Eye size={16} /> : <EyeOff size={16} />}
-          </button>
+    <motion.section variants={item} className="hero-card flex min-h-44 flex-col p-5 lg:min-h-48">
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-white/75">Saldo del hogar</p>
+          <p className="mt-1.5 truncate text-[34px] font-semibold leading-none tracking-tight lg:text-[36px]">
+            <HeroMoney amount={householdTotal} concealed={!visible} />
+          </p>
         </div>
-        <p className="tnum mt-2 truncate text-[27px] font-bold leading-none tracking-tight lg:text-[30px]">{shown}</p>
-        {accounts.some((account) => account.isPersonal) && <p className="tnum mt-2 text-[11px] text-primary-foreground/80">Tus cuentas: {visible ? formatMoney(personalTotal) : "••••••••"}</p>}
+        <button type="button" onClick={onVisibilityChange} aria-label={visible ? "Ocultar saldos" : "Mostrar saldos"} aria-pressed={!visible} className="pressable -mr-1.5 -mt-1.5 flex size-10 shrink-0 items-center justify-center rounded-full text-white/85 hover:bg-white/10">
+          {visible ? <Eye size={18} /> : <EyeOff size={18} />}
+        </button>
+      </div>
+      {accounts.some((account) => account.isPersonal) && <p className="tnum relative mt-2 text-[12px] text-white/75">Incluyendo tus cuentas: {visible ? formatMoney(personalTotal) : "••••••••"}</p>}
+      <div className="relative mt-auto flex items-end justify-between gap-3 pt-6">
+        <div className="min-w-0">
+          <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-white/60">Hogar</p>
+          <p className="truncate text-[14px] font-semibold tracking-wide">{householdName ?? "…"}</p>
+        </div>
+        <p className="tnum shrink-0 text-[12px] text-white/75">
+          {cards.length > 0 ? cards.slice(0, 2).map((card) => `•••• ${card.lastFour}`).join("  ") : `${shared.length} ${shared.length === 1 ? "cuenta" : "cuentas"}`}
+        </p>
       </div>
     </motion.section>
   )
 }
 
-function AccountsCard({ accounts, concealed }: { accounts: Account[]; concealed: boolean }) {
+function QuickActions() {
+  const openQuickAdd = useQuickAdd()
+  const actions = [
+    { label: "Gasto", icon: ArrowUpRight, type: "expense" as const },
+    { label: "Ingreso", icon: ArrowDownLeft, type: "income" as const },
+    { label: "Transferir", icon: ArrowLeftRight, type: "transfer" as const },
+  ]
   return (
-    <motion.section variants={item} className="dashboard-card p-3.5 lg:p-4">
-      <CardHeading title="Por cuenta" href="/app/cuentas" label="Ver todas" />
-      {accounts.length === 0 ? (
-        <p className="pt-5 text-[13px] text-muted-foreground">Agrega una cuenta para ver tu saldo.</p>
+    <motion.nav variants={item} aria-label="Acciones rápidas" className="grid grid-cols-4 gap-2">
+      {actions.map(({ label, icon: Icon, type }) => (
+        <button key={type} type="button" onClick={() => openQuickAdd(type)} className="quick-action pressable">
+          <Icon size={20} aria-hidden="true" />
+          <span>{label}</span>
+        </button>
+      ))}
+      <TicketScannerButton variant="action" />
+    </motion.nav>
+  )
+}
+
+/** Month spend split by category, daily pace, and how much of the budgets is used. */
+function SpendingCard({ expense, slices, statuses, concealed }: { expense: number; slices: Slice[]; statuses: BudgetStatus[]; concealed: boolean }) {
+  const today = new Date()
+  const dailyAverage = expense / today.getDate()
+  const budgeted = statuses.reduce((sum, status) => sum + status.available, 0)
+  const spentInBudgets = statuses.reduce((sum, status) => sum + status.spent, 0)
+  const budgetShare = budgeted > 0 ? Math.round((spentInBudgets / budgeted) * 100) : null
+  const budgetTone = budgetShare === null ? "" : budgetShare >= 100 ? "text-expense" : budgetShare >= 80 ? "text-warning" : "text-income"
+  return (
+    <motion.section variants={item} className="dashboard-card flex h-full flex-col p-4 lg:p-5">
+      <CardHeading title="Gasto del mes" href="/app/reportes" label="Ver reporte" />
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <HeroMoney amount={expense} concealed={concealed} className="text-[28px] font-semibold leading-none tracking-tight" />
+        <span className="tnum text-[13px] text-muted-foreground">{concealed ? "" : `≈ ${formatMoney(dailyAverage)} / día`}</span>
+      </div>
+      {slices.length === 0 ? (
+        <p className="mt-4 text-[13px] text-muted-foreground">Registra un gasto y aquí verás en qué se va tu dinero.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {accounts.map((account) => {
-            const Icon = kindIcon[account.kind]
-            return <li key={account.id} className="flex min-w-0 items-center gap-2.5 py-2"><span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary"><Icon size={14} /></span><span className="flex min-w-0 flex-1 items-center gap-1.5"><span className="truncate text-[12px] font-medium">{account.name}</span>{account.isPersonal && <span className="shrink-0 rounded bg-secondary px-1 py-0.5 text-[9px] font-semibold text-muted-foreground">Personal</span>}</span><span className={`tnum max-w-[45%] shrink truncate text-[12px] font-semibold ${!concealed && account.balance < 0 ? "text-expense" : ""}`}>{maskedMoney(account.balance, concealed)}</span></li>
-          })}
-        </ul>
+        <>
+          <div className="mt-4 flex h-3 gap-1" role="img" aria-label={`Reparto del gasto: ${slices.map((slice) => `${slice.name} ${Math.round(slice.share * 100)}%`).join(", ")}`}>
+            {slices.map((slice) => <span key={slice.id} className="h-full min-w-1.5 rounded-full" style={{ flexGrow: slice.share, backgroundColor: slice.color }} />)}
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
+            {slices.map((slice) => (
+              <li key={slice.id} className="flex min-w-0 items-center gap-2 text-[12px]">
+                <span className="h-3.5 w-1 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{slice.name}</span>
+                <span className="tnum shrink-0 font-medium">{concealed ? "••••" : formatMoneyCompact(slice.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="mt-auto pt-4">
+        {budgetShare === null ? (
+          <Link to="/app/presupuestos" className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2.5 text-[12px] font-medium">
+            <span>Define presupuestos para medir tu ritmo</span>
+            <Plus size={15} aria-hidden="true" />
+          </Link>
+        ) : (
+          <Link to="/app/presupuestos" className="flex items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2.5 text-[12px]">
+            <span className="text-muted-foreground">Presupuestos usados</span>
+            <span className="tnum font-semibold">
+              {concealed ? "••••" : `${formatMoneyCompact(spentInBudgets)} de ${formatMoneyCompact(budgeted)}`}
+              <span className={`ml-2 ${budgetTone}`}>{budgetShare}%</span>
+            </span>
+          </Link>
+        )}
+      </div>
+    </motion.section>
+  )
+}
+
+/** Income vs expenses for the last six months, from the server-side range summary. */
+function AnalyticsCard({ concealed }: { concealed: boolean }) {
+  const [from, to] = useMemo(() => {
+    const now = new Date()
+    return [toISODate(new Date(now.getFullYear(), now.getMonth() - (ANALYTICS_MONTHS - 1), 1)), toISODate(now)]
+  }, [])
+  const { data, isLoading, isError } = useRangeSummary(from, to)
+  const rows = useMemo(() => analyticsRows(data), [data])
+  const current = rows[rows.length - 1]
+  const net = current ? current.income - current.expense : 0
+  return (
+    <motion.section variants={item} className="dashboard-card p-4 lg:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold">Ingresos vs gastos</h2>
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground">Últimos {ANALYTICS_MONTHS} meses</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-income" aria-hidden="true" />Ingresos</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-expense" aria-hidden="true" />Gastos</span>
+        {current && <span className="tnum ml-auto text-muted-foreground">Neto este mes <span className={`font-semibold ${concealed ? "text-foreground" : net >= 0 ? "text-income" : "text-expense"}`}>{concealed ? "••••" : `${net >= 0 ? "+" : "−"}${formatMoneyCompact(Math.abs(net))}`}</span></span>}
+      </div>
+      {isLoading ? (
+        <div className="mt-3 h-40 animate-pulse rounded-xl bg-secondary" />
+      ) : isError ? (
+        <p className="flex h-40 items-center justify-center text-[13px] text-muted-foreground">No pudimos cargar el historial.</p>
+      ) : rows.every((row) => row.income === 0 && row.expense === 0) ? (
+        <p className="flex h-40 items-center justify-center text-[13px] text-muted-foreground">Aún no hay movimientos en estos meses.</p>
+      ) : (
+        <div className="mt-3 h-40" role="img" aria-label={concealed ? "Ingresos y gastos por mes: montos ocultos" : `Ingresos y gastos por mes: ${rows.map((row) => `${row.label} ingresos ${formatMoney(row.income)}, gastos ${formatMoney(row.expense)}`).join("; ")}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} barGap={3} barCategoryGap="28%" margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
+              <YAxis hide />
+              <Tooltip cursor={{ fill: "var(--secondary)", radius: 8 }} content={<FlowTooltip concealed={concealed} />} />
+              <Bar dataKey="income" name="Ingresos" fill="var(--income)" radius={[6, 6, 6, 6]} maxBarSize={18} />
+              <Bar dataKey="expense" name="Gastos" fill="var(--expense)" radius={[6, 6, 6, 6]} maxBarSize={18} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </motion.section>
   )
 }
 
-function FlowChart({ income, expense, transactions, concealed }: { income: number; expense: number; transactions: Transaction[]; concealed: boolean }) {
-  const daily = useMemo(() => dailyFlow(transactions), [transactions])
-  return (
-    <motion.section variants={item} className="dashboard-card p-3.5 lg:p-4">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-[13px] font-semibold">Ingresos vs Gastos</h2><span aria-label="Mes mostrado: este mes" className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[10px] font-medium text-muted-foreground">Este mes <ChevronDown size={12} /></span></div>
-      <div className="mt-3 grid grid-cols-2 gap-3"><Stat label="Ingresos" amount={income} tone="text-income" concealed={concealed} /><Stat label="Gastos" amount={expense} tone="text-expense" concealed={concealed} /></div>
-      {daily.length === 0 ? <p className="flex h-22 items-end text-[12px] text-muted-foreground">Aún no hay movimientos este mes.</p> : <div className="mt-2 h-23" role="img" aria-label={concealed ? `Barras diarias de ${monthLabel()}: montos ocultos` : `Barras diarias de ${monthLabel()}: ingresos ${formatMoney(income)} y gastos ${formatMoney(expense)}`}><ResponsiveContainer width="100%" height="100%"><BarChart data={daily} barGap={2} barCategoryGap="30%" margin={{ top: 4, right: 0, left: -20, bottom: 0 }}><XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" /><YAxis hide /><Tooltip cursor={{ fill: "var(--secondary)" }} content={<FlowTooltip concealed={concealed} />} /><Bar dataKey="income" name="Ingresos" fill="var(--income)" radius={[2, 2, 0, 0]} /><Bar dataKey="expense" name="Gastos" fill="var(--expense)" radius={[2, 2, 0, 0]} /></BarChart></ResponsiveContainer></div>}
-      <div className="mt-1 flex justify-center gap-3 text-[10px] text-muted-foreground"><span><i className="mr-1 inline-block size-1.5 rounded-sm bg-income" />Ingresos</span><span><i className="mr-1 inline-block size-1.5 rounded-sm bg-expense" />Gastos</span></div>
-    </motion.section>
-  )
-}
-
-function Stat({ label, amount, tone, concealed }: { label: string; amount: number; tone: string; concealed: boolean }) { return <div className="min-w-0"><p className="text-[10px] text-muted-foreground">{label}</p><p className={`tnum mt-0.5 truncate text-[13px] font-semibold ${tone}`}>{maskedMoney(amount, concealed)}</p></div> }
-
-function dailyFlow(transactions: Transaction[]) {
-  const now = new Date(); const year = now.getFullYear(); const month = now.getMonth(); const days = new Map<number, { income: number; expense: number }>()
-  for (const transaction of transactions) { if (transaction.type === "transfer") continue; const date = new Date(`${transaction.date}T12:00:00`); if (date.getFullYear() !== year || date.getMonth() !== month) continue; const row = days.get(date.getDate()) ?? { income: 0, expense: 0 }; row[transaction.type] += transaction.amount; days.set(date.getDate(), row) }
-  return [...days.entries()].sort(([a], [b]) => a - b).map(([day, amounts]) => ({ label: String(day), ...amounts }))
+/** One row per month of the window, oldest first; months without movements show as zero. */
+function analyticsRows(data: RangeSummary | undefined) {
+  const monthFmt = new Intl.DateTimeFormat("es-MX", { month: "short" })
+  const byMonth = new Map((data?.monthly ?? []).map((row) => [row.month.slice(0, 7), row]))
+  const now = new Date()
+  return Array.from({ length: ANALYTICS_MONTHS }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (ANALYTICS_MONTHS - 1 - index), 1, 12)
+    const row = byMonth.get(toISODate(date).slice(0, 7))
+    return { label: monthFmt.format(date).replace(".", ""), income: row?.income ?? 0, expense: row?.expense ?? 0 }
+  })
 }
 
 function FlowTooltip({ active, payload, concealed }: { active?: boolean; payload?: { name: string; value: number; payload: { label: string } }[]; concealed: boolean }) {
   if (!active || !payload?.length) return null
-  return <div className="rounded-md border border-border bg-card px-2 py-1.5 text-[11px] shadow-sm"><p className="text-muted-foreground">Día {payload[0].payload.label}</p>{payload.map((row) => <p key={row.name} className="tnum font-medium">{row.name}: {maskedMoney(row.value, concealed)}</p>)}</div>
+  return <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-[11px] shadow-sm"><p className="capitalize text-muted-foreground">{payload[0].payload.label}</p>{payload.map((row) => <p key={row.name} className="tnum font-medium">{row.name}: {maskedMoney(row.value, concealed)}</p>)}</div>
+}
+
+function AccountsCard({ accounts, concealed }: { accounts: Account[]; concealed: boolean }) {
+  return (
+    <motion.section variants={item} className="dashboard-card h-full p-4 lg:p-5">
+      <CardHeading title="Cuentas" href="/app/cuentas" label="Ver todas" />
+      {accounts.length === 0 ? (
+        <p className="pt-5 text-[13px] text-muted-foreground">Agrega una cuenta para ver tu saldo.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {accounts.map((account) => {
+            const Icon = kindIcon[account.kind]
+            return (
+              <li key={account.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-secondary/60 px-3 py-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-foreground"><Icon size={16} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[13px] font-medium">{account.name}</span>{account.isPersonal && <span className="shrink-0 rounded bg-card px-1 py-0.5 text-[9px] font-semibold text-muted-foreground">Personal</span>}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{[account.bank, kindLabel[account.kind], account.lastFour && `•••• ${account.lastFour}`].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className={`tnum max-w-[45%] shrink truncate text-[13px] font-semibold ${!concealed && account.balance < 0 ? "text-expense" : ""}`}>{maskedMoney(account.balance, concealed)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </motion.section>
+  )
 }
 
 function ForecastCard({ forecast, concealed }: { forecast: Forecast | undefined; concealed: boolean }) {
@@ -274,12 +438,6 @@ function useSlices(byCategory: { categoryId: string; total: number }[] | undefin
   return useMemo(() => { const rows = (byCategory ?? []).map((row) => ({ row, category: categories.find((category) => category.id === row.categoryId) })).filter((row) => row.category).sort((a, b) => b.row.total - a.row.total); const sum = rows.reduce((total, row) => total + row.row.total, 0); if (!sum) return []; const slices = rows.slice(0, MAX_SLICES).map(({ row, category }) => ({ id: row.categoryId, name: category!.name, total: row.total, color: seriesColor(category!.color, isDark), share: row.total / sum })); const rest = rows.slice(MAX_SLICES); if (rest.length) { const total = rest.reduce((amount, row) => amount + row.row.total, 0); slices.push({ id: "other", name: "Otros", total, color: isDark ? CHART_OTHER.dark : CHART_OTHER.light, share: total / sum }) } return slices }, [byCategory, categories, isDark])
 }
 
-function CategoryCard({ slices, total, concealed }: { slices: Slice[]; total: number; concealed: boolean }) {
-  return <motion.section variants={item} className="dashboard-card min-w-0 p-3.5 lg:p-4"><CardHeading title="Gastos por categoría" href="/app/categorias" label="Ver reporte" />{slices.length === 0 ? <p className="py-10 text-[13px] text-muted-foreground">Registra un gasto y aquí verás su reparto.</p> : <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"><div className="relative size-34 shrink-0 self-center" role="img" aria-label={concealed ? "Distribución de gastos por categoría, montos ocultos" : `Distribución de gastos por categoría, total ${formatMoney(total)}`}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={slices} dataKey="total" nameKey="name" innerRadius="63%" outerRadius="96%" paddingAngle={1.5} strokeWidth={0}>{slices.map((slice) => <Cell key={slice.id} fill={slice.color} />)}</Pie><Tooltip content={<SliceTooltip concealed={concealed} />} /></PieChart></ResponsiveContainer><div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><span className="tnum text-[14px] font-bold">{concealed ? "••••••" : formatMoneyCompact(total)}</span><span className="text-[10px] text-muted-foreground">Total</span></div></div><ul className="min-w-0 w-full flex-1 space-y-1.5">{slices.map((slice) => <li key={slice.id} className="flex min-w-0 items-center gap-1.5 text-[11px]"><span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} /><span className="min-w-0 flex-1 truncate">{slice.name}</span><span className="tnum max-w-[40%] shrink truncate text-muted-foreground">{concealed ? "••••" : formatMoneyCompact(slice.total)}</span><span className="tnum w-7 shrink-0 text-right text-muted-foreground">{Math.round(slice.share * 100)}%</span></li>)}</ul></div>}</motion.section>
-}
-
-function SliceTooltip({ active, payload, concealed }: { active?: boolean; payload?: { payload: Slice }[]; concealed: boolean }) { if (!active || !payload?.length) return null; const slice = payload[0].payload; return <div className="rounded-md border border-border bg-card px-2 py-1.5 text-[11px] shadow-sm"><p>{slice.name}</p><p className="tnum font-medium">{maskedMoney(slice.total, concealed)} · {Math.round(slice.share * 100)}%</p></div> }
-
 function RecentCard({ transactions, categories, accounts, members, concealed }: { transactions: Transaction[]; categories: Category[]; accounts: Account[]; members: Member[]; concealed: boolean }) {
   const rows = transactions.slice(0, 5)
   return <motion.section variants={item} className="dashboard-card overflow-hidden"><div className="px-3.5 pt-3.5"><CardHeading title="Movimientos recientes" href="/app/transacciones" label="Ver todos" /></div>{rows.length === 0 ? <p className="px-3.5 py-8 text-[13px] text-muted-foreground">Todavía no hay movimientos.</p> : <ul className="mt-1 divide-y divide-border">{rows.map((transaction) => <TransactionItem key={transaction.id} transaction={transaction} category={categories.find((category) => category.id === transaction.categoryId)} account={accounts.find((account) => account.id === transaction.accountId)} member={members.find((member) => member.id === transaction.memberId)} hideAmount={concealed} />)}</ul>}</motion.section>
@@ -320,4 +478,4 @@ export function GoalsCard({ goals, accounts, concealed }: { goals: SavingsGoal[]
   </motion.section>
 }
 
-function CardHeading({ title, href, label }: { title: string; href: string; label: string }) { return <div className="flex min-w-0 items-center justify-between gap-3"><h2 className="min-w-0 truncate text-[13px] font-semibold">{title}</h2><Link to={href} className="shrink-0 text-[11px] font-medium text-primary">{label}</Link></div> }
+function CardHeading({ title, href, label }: { title: string; href: string; label: string }) { return <div className="flex min-w-0 items-center justify-between gap-3"><h2 className="min-w-0 truncate text-[15px] font-semibold">{title}</h2><Link to={href} className="shrink-0 text-[12px] font-medium text-muted-foreground hover:text-foreground">{label}</Link></div> }

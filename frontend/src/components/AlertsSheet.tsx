@@ -28,9 +28,9 @@ export function AlertsButton() {
   const { data: alerts = [] } = useAlerts()
   const unread = alerts.filter((alert) => !alert.readAt).length
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={unread ? `${unread} notificaciones pendientes` : "Notificaciones"} className="pressable relative flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground">
+    <button type="button" onClick={() => setOpen(true)} aria-label={unread ? `${unread} notificaciones pendientes` : "Notificaciones"} className="icon-chip pressable relative">
       <Bell size={18} />
-      {unread > 0 && <span className="absolute right-0 top-0 flex min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-3.5 text-destructive-foreground">{unread > 9 ? "9+" : unread}</span>}
+      {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-3.5 text-destructive-foreground">{unread > 9 ? "9+" : unread}</span>}
     </button>
     <AlertsSheet open={open} onOpenChange={setOpen} alerts={alerts} />
   </>

@@ -1,8 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom"
 import {
   ArrowLeftRight,
-  ChevronsUpDown,
-  FolderCog,
+  ChartColumn,
   LayoutDashboard,
   PiggyBank,
   Settings,
@@ -17,10 +16,11 @@ import { motion } from "motion/react"
 import { springIndicator } from "@/lib/springs"
 import { useHousehold, useMembers } from "@/lib/queries"
 import { useAuth } from "@/lib/auth"
-import { AddTransactionButton } from "@/components/AddTransactionSheet"
+import { QuickAddProvider } from "@/components/AddTransactionSheet"
 import { BrandMark } from "@/components/BrandMark"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import { AlertsButton } from "@/components/AlertsSheet"
+import { TicketScannerButton } from "@/components/TicketScanner"
 import { SnackbarProvider } from "@/components/ui/snackbar"
 import { useOffline } from "@/lib/offline"
 
@@ -31,20 +31,24 @@ type NavigationItem = {
   disabled?: boolean
 }
 
-const mobileTabs: Array<NavigationItem & { to: string }> = [
-  { to: "/app", label: "Resumen", icon: LayoutDashboard },
-  { to: "/app/transacciones", label: "Movimientos", icon: ArrowLeftRight },
-  { to: "/app/cuentas", label: "Cuentas", icon: Wallet },
-  { to: "/app/ajustes", label: "Ajustes", icon: Settings },
-]
+const homeTab = { to: "/app", label: "Inicio", icon: LayoutDashboard }
+const transactionsTab = { to: "/app/transacciones", label: "Movimientos", icon: ArrowLeftRight }
+const accountsTab = { to: "/app/cuentas", label: "Cuentas", icon: Wallet }
+const reportsTab = { to: "/app/reportes", label: "Reportes", icon: ChartColumn }
+const settingsTab = { to: "/app/ajustes", label: "Ajustes", icon: Settings }
+
+// Presupuestos, Metas, Categorías e Importar viven en Ajustes en móvil.
+const mobileTabs: Array<NavigationItem & { to: string }> = [homeTab, transactionsTab, accountsTab, reportsTab, settingsTab]
 
 const desktopTabs: NavigationItem[] = [
-  ...mobileTabs.slice(0, 3),
+  homeTab,
+  transactionsTab,
+  accountsTab,
   { to: "/app/presupuestos", label: "Presupuestos", icon: WalletCards },
   { to: "/app/metas", label: "Metas", icon: PiggyBank },
   { to: "/app/ajustes/categorias", label: "Categorías", icon: Tags },
-  { to: "/app/reportes", label: "Reportes", icon: FolderCog },
-  mobileTabs[3]!,
+  reportsTab,
+  settingsTab,
 ]
 
 /**
@@ -67,6 +71,7 @@ export function AppShell() {
   const profileEmail = session?.email ?? ""
   return (
     <SnackbarProvider>
+    <QuickAddProvider>
     <div className="min-h-dvh">
       {/* Sidebar (desktop) */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-52 flex-col border-r bg-sidebar md:flex">
@@ -116,15 +121,13 @@ export function AppShell() {
         </nav>
 
         <div className="mt-auto border-t px-3 py-4">
-          <div
-            className="pressable flex w-full items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-[11px] font-medium text-sidebar-foreground shadow-sm"
-            aria-label={`Hogar activo: ${householdName}`}
-          >
+          {/* Solo informativo: no hay cambio de hogar, así que no parece un botón. */}
+          <div className="flex w-full items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-[11px] font-medium text-sidebar-foreground">
             <span className="flex size-5 items-center justify-center rounded bg-primary-soft text-primary">
               <UserRound size={13} />
             </span>
+            <span className="sr-only">Hogar activo: </span>
             <span className="min-w-0 flex-1 truncate">{householdName}</span>
-            <ChevronsUpDown size={14} className="text-muted-foreground" aria-hidden="true" />
           </div>
           <Link to="/app/ajustes" className="pressable mt-5 flex items-center gap-2 rounded-md px-2 py-1" aria-label="Abrir ajustes de mi cuenta">
             <ProfileAvatar name={profileName} hasAvatar={session?.hasAvatar ?? false} avatarUpdatedAt={session?.avatarUpdatedAt ?? null} className="size-7 shrink-0 rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground" />
@@ -144,16 +147,23 @@ export function AppShell() {
         <header className="hidden h-15 items-center justify-end border-b bg-card/80 px-8 backdrop-blur-sm md:flex">
           <span className="mr-28"><AlertsButton /></span>
         </header>
-        <div className="mx-auto w-full max-w-2xl px-4 pt-6 md:max-w-3xl md:pt-7 lg:max-w-6xl lg:px-8 2xl:max-w-7xl">
+        {/* Barra superior (móvil): perfil a la izquierda, escáner y alertas a la derecha. */}
+        <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),1rem)] md:hidden">
+          <Link to="/app/ajustes" aria-label="Abrir ajustes de mi cuenta" className="pressable rounded-full">
+            <ProfileAvatar name={profileName} hasAvatar={session?.hasAvatar ?? false} avatarUpdatedAt={session?.avatarUpdatedAt ?? null} className="size-10 rounded-full bg-secondary text-[13px] font-semibold text-secondary-foreground" />
+          </Link>
+          <div className="flex items-center gap-2">
+            <TicketScannerButton variant="icon" />
+            <AlertsButton />
+          </div>
+        </header>
+        <div className="mx-auto w-full max-w-2xl px-4 pt-4 md:max-w-3xl md:pt-7 lg:max-w-6xl lg:px-8 2xl:max-w-7xl">
           <Outlet />
         </div>
       </main>
 
-      {/* Un solo drawer conserva el estado entre los triggers móvil y desktop. */}
-      <AddTransactionButton />
-
       {/* Tab bar (móvil) */}
-      <nav className="material-bar fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Navegación principal" className="material-bar fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto flex max-w-md items-stretch justify-around">
           {mobileTabs.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -162,7 +172,7 @@ export function AppShell() {
               end={to === "/app" || to === "/app/ajustes"}
               className={({ isActive }) =>
                 `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
-                  isActive ? "text-primary" : "text-muted-foreground"
+                  isActive ? "text-foreground" : "text-muted-foreground"
                 }`
               }
             >
@@ -173,7 +183,7 @@ export function AppShell() {
                       <motion.span
                         layoutId="tab-active"
                         transition={springIndicator}
-                        className="absolute inset-0 rounded-full bg-primary/12"
+                        className="absolute inset-0 rounded-full bg-foreground/10"
                       />
                     )}
                     <Icon size={22} className="relative" strokeWidth={isActive ? 2.4 : 2} />
@@ -183,13 +193,10 @@ export function AppShell() {
               )}
               </NavLink>
           ))}
-          <div className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground">
-            <AlertsButton />
-            Alertas
-          </div>
         </div>
       </nav>
     </div>
+    </QuickAddProvider>
     </SnackbarProvider>
   )
 }

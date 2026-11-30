@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react"
 import { CalendarDays, ChevronDown, FileText, Paperclip, Plus, Repeat, X } from "lucide-react"
 import { motion } from "motion/react"
 
@@ -9,7 +9,6 @@ import {
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/components/ui/drawer"
 import { CategoryIcon } from "@/components/CategoryIcon"
 import {
@@ -37,39 +36,55 @@ const repeatOptions: { value: Frequency | null; label: string }[] = [
  * Objetivo: <10 segundos. Monto → categoría → guardar.
  * Cuenta precargada con la más usada (débito), fecha = hoy.
  */
-export function AddTransactionButton() {
+const QuickAddContext = createContext<(type?: TransactionType) => void>(() => {})
+
+/** Opens the quick-entry sheet, optionally preset to a movement type. */
+export function useQuickAdd() {
+  return useContext(QuickAddContext)
+}
+
+/**
+ * Owns the single quick-entry drawer for the whole app shell. Renders the
+ * floating triggers (FAB on mobile, "Registrar" on desktop) and lets any
+ * descendant open the sheet through `useQuickAdd()`.
+ */
+export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const [type, setType] = useState<TransactionType>("expense")
+  const openSheet = useCallback((nextType: TransactionType = "expense") => {
+    setType(nextType)
+    setOpen(true)
+  }, [])
   return (
-    <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-      <DrawerTrigger
-        render={
-          <button
-            aria-label="Registrar movimiento"
-            className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 md:hidden"
-          >
-            <Plus size={28} strokeWidth={2.5} />
-          </button>
-        }
-      />
-      <DrawerTrigger
-        render={
-          <button
-            aria-label="Registrar movimiento"
-            className="pressable fixed top-3 right-8 z-50 hidden items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary-strong md:flex"
-          >
-            <Plus size={15} strokeWidth={2.5} />
-            + Registrar
-          </button>
-        }
-      />
-      <DrawerContent className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
-        {open && <AddTransactionForm onDone={() => setOpen(false)} />}
-      </DrawerContent>
-    </Drawer>
+    <QuickAddContext.Provider value={openSheet}>
+      {children}
+      <button
+        type="button"
+        onClick={() => openSheet()}
+        aria-label="Registrar movimiento"
+        className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 md:hidden"
+      >
+        <Plus size={28} strokeWidth={2.5} />
+      </button>
+      <button
+        type="button"
+        onClick={() => openSheet()}
+        aria-label="Registrar movimiento"
+        className="pressable fixed top-3 right-8 z-50 hidden items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary-strong md:flex"
+      >
+        <Plus size={15} strokeWidth={2.5} />
+        Registrar
+      </button>
+      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+        <DrawerContent className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">
+          {open && <AddTransactionForm key={type} initialType={type} onDone={() => setOpen(false)} />}
+        </DrawerContent>
+      </Drawer>
+    </QuickAddContext.Provider>
   )
 }
 
-function AddTransactionForm({ onDone }: { onDone: () => void }) {
+function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () => void; initialType?: TransactionType }) {
   const { data: accounts = [] } = useAccounts()
   const { data: categories = [] } = useCategories()
   const addTransaction = useAddTransaction()
@@ -78,7 +93,7 @@ function AddTransactionForm({ onDone }: { onDone: () => void }) {
   const { discard } = useOffline()
   const uploadAttachment = useUploadAttachment()
 
-  const [type, setType] = useState<TransactionType>("expense")
+  const [type, setType] = useState<TransactionType>(initialType)
   const [amountText, setAmountText] = useState("")
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [splitMode, setSplitMode] = useState(false)

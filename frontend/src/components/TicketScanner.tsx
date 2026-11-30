@@ -36,12 +36,29 @@ import { springAppear } from "@/lib/springs"
 export function TicketScannerButton({
   variant = "banner",
 }: {
-  variant?: "banner" | "nav"
+  variant?: "banner" | "nav" | "action" | "icon"
 }) {
   const [open, setOpen] = useState(false)
   return (
     <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
-      {variant === "banner" ? (
+      {variant === "action" ? (
+        <DrawerTrigger
+          render={
+            <button type="button" className="quick-action pressable">
+              <ScanLine size={20} aria-hidden="true" />
+              <span>Escanear</span>
+            </button>
+          }
+        />
+      ) : variant === "icon" ? (
+        <DrawerTrigger
+          render={
+            <button type="button" aria-label="Escanear ticket con IA" className="icon-chip pressable">
+              <ScanLine size={18} aria-hidden="true" />
+            </button>
+          }
+        />
+      ) : variant === "banner" ? (
         <DrawerTrigger
           render={
             <button className="scanner-banner pressable relative flex min-h-40 w-full items-end overflow-hidden rounded-3xl border border-border bg-card p-5 text-left shadow-sm">
