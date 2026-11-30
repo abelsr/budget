@@ -1,7 +1,5 @@
-<p>
-  <center>
-    <img src="docs/brand/isologo-isotipo-no-bg.png" alt="budget isotipo" height="100">
-  </center>
+<p align="center">
+  <img src="docs/brand/isologo-isotipo-no-bg.png" alt="budget isotipo" height="100">
 </p>
 
 # budget
@@ -15,6 +13,10 @@
 
 > **Your household's money, in one place.**
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="budget dashboard on desktop: household balance card, spending of the month by category, income vs. expenses for the last six months, and account balances" width="100%">
+</p>
+
 Self-hosted web app (PWA) for a family to track and understand their expenses
 and income. Individual accounts per person that join a **household** via an
 invitation link; the whole household shares accounts, categories, and
@@ -27,9 +29,40 @@ transactions.
 - **Attachments** per transaction (MinIO).
 - **Monthly budgets:** a limit per expense category with traffic-light
   progress bars.
-- **Dashboard:** balance per account, monthly income vs. expenses, category
-  donut chart.
+- **Dashboard:** household balance, spending of the month by category,
+  income vs. expenses for the last six months, and balance per account.
+- **Accounts:** debit and credit cards (statement and due dates), cash and
+  savings, shared with the household or personal.
+- **Reports:** any date range, by month and by category, exportable to CSV,
+  XLSX, DOCX and PDF. **Savings goals** with progress.
 - **Guided onboarding** when creating the household, plus light/dark mode.
+
+## Screenshots
+
+Every screenshot uses a fictional demo household.
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Four phone screens: the dashboard, the transaction list grouped by day, the sheet to record an expense, and the dashboard in light mode" width="100%">
+</p>
+<p align="center"><sub>Mobile (installable PWA): dashboard, transactions, quick entry, and light mode.</sub></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/reports.png" alt="Reports page: net balance for the period, income and expenses per month, and spending per category"></td>
+    <td width="50%"><img src="docs/screenshots/accounts.png" alt="Accounts page: household balance, debit and credit cards, cash and savings accounts"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Reports with CSV, XLSX, DOCX and PDF export</sub></td>
+    <td align="center"><sub>Accounts and cards</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>Landing page</summary>
+<p align="center">
+  <img src="docs/screenshots/landing.png" alt="Public landing page with the one-line install command" width="100%">
+</p>
+</details>
 
 ## Brand
 
