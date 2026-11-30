@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from app.api.deps import CurrentUserDep, DbDep
 from app.models import Alert, RecurringRule, User
 from app.schemas.alerts import AlertGenerateResult, AlertOut, AlertRead
-from app.services.alerts import generate_alerts
+from app.services.alerts import generate_alerts, present_budget_alerts
 from app.services.recurring import materialize_due
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -18,8 +18,13 @@ def _household_id(user: User) -> str:
     return user.household_id
 
 
-def _out(alert: Alert) -> AlertOut:
-    return AlertOut(id=alert.id, kind=alert.kind, message=alert.message, payload=alert.payload, read_at=alert.read_at, created_at=alert.created_at)
+def _out(alert: Alert, message: str | None = None, payload: dict | None = None) -> AlertOut:
+    return AlertOut(
+        id=alert.id, kind=alert.kind,
+        message=alert.message if message is None else message,
+        payload=alert.payload if payload is None else payload,
+        read_at=alert.read_at, created_at=alert.created_at,
+    )
 
 
 def _visible_alert(db, household_id: str, user_id: str, alert_id: str) -> Alert:
@@ -40,7 +45,7 @@ def list_alerts(db: DbDep, user: CurrentUserDep) -> list[AlertOut]:
         Alert.household_id == household_id,
         or_(Alert.user_id.is_(None), Alert.user_id == user.id),
     ).order_by(Alert.read_at.is_not(None), Alert.created_at.desc())).all()
-    return [_out(alert) for alert in alerts]
+    return [_out(alert, message, payload) for alert, message, payload in present_budget_alerts(db, list(alerts))]
 
 
 @router.post("/read")

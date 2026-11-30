@@ -6,7 +6,7 @@ from sqlalchemy import case, extract, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Account, Alert, Budget, InstalmentPlan, RecurringRule, SavingsGoal, Transaction, TransactionSplit
+from app.models import Account, Alert, Budget, Category, InstalmentPlan, RecurringRule, SavingsGoal, Transaction, TransactionSplit
 from app.services.account_balances import account_balance, balance_sums
 from app.services.card_calendar import next_statement_date, next_unpaid_due, payment_due_date
 
@@ -69,6 +69,51 @@ def _budget_spend(db: Session, household_id: str, category_ids: list[str], today
     return amounts
 
 
+BUDGET_ALERT_KINDS = ("budget_warning", "budget_exceeded")
+_LEGACY_CATEGORY_PHRASE = "de esta categoría"
+
+
+def category_names(db: Session, category_ids: list[str]) -> dict[str, str]:
+    if not category_ids:
+        return {}
+    return dict(db.execute(
+        select(Category.id, Category.name).where(Category.id.in_(category_ids))
+    ).all())
+
+
+def present_budget_alerts(db: Session, alerts: list[Alert]) -> list[tuple[Alert, str, dict]]:
+    """Prepara las alertas para responder: ``(alerta, mensaje, payload)``.
+
+    - Oculta el ``budget_warning`` de una categoría/mes que ya tiene
+      ``budget_exceeded`` (antes se veían las dos).
+    - Añade ``category_name`` al payload de las alertas de presupuesto y, en
+      las filas antiguas cuyo mensaje decía "de esta categoría", lo sustituye
+      por el nombre (sin reescribir la fila guardada).
+    """
+    exceeded = {
+        (alert.payload.get("category_id"), alert.payload.get("month"))
+        for alert in alerts if alert.kind == "budget_exceeded"
+    }
+    budget_alerts = [alert for alert in alerts if alert.kind in BUDGET_ALERT_KINDS]
+    names = category_names(db, list({
+        alert.payload["category_id"] for alert in budget_alerts
+        if isinstance(alert.payload.get("category_id"), str)
+    }))
+    result = []
+    for alert in alerts:
+        message, payload = alert.message, alert.payload
+        if alert.kind in BUDGET_ALERT_KINDS:
+            key = (payload.get("category_id"), payload.get("month"))
+            if alert.kind == "budget_warning" and key in exceeded:
+                continue
+            name = payload.get("category_name") or names.get(payload.get("category_id"))
+            if name:
+                payload = {**payload, "category_name": name}
+                message = message.replace(_LEGACY_CATEGORY_PHRASE, f'de "{name}"')
+        result.append((alert, message, payload))
+    return result
+
+
 def generate_alerts(db: Session, household_id: str, today: date | None = None) -> int:
     """Persist newly applicable alerts and return how many were created."""
     today = today or date.today()
@@ -78,23 +123,29 @@ def generate_alerts(db: Session, household_id: str, today: date | None = None) -
     budgets = db.scalars(select(Budget).where(Budget.household_id == household_id)).all()
     effective = _effective_budgets(budgets, month)
     spent = _budget_spend(db, household_id, list(effective), today)
+    names = category_names(db, list(effective))
     for category_id, budget in effective.items():
         amount = float(budget.amount)
         if amount <= 0:
             continue
         percentage = spent.get(category_id, 0) / amount * 100
         period = month.isoformat()
-        if percentage >= 100 and _create_once(
-            db, household_id=household_id, user_id=None, kind="budget_exceeded",
-            message=f"El presupuesto de esta categoría superó su límite ({percentage:.0f}%).",
-            payload={"category_id": category_id, "month": period},
-            dedupe_key=f"budget_exceeded:{category_id}:{period}",
-        ):
-            created += 1
-        if percentage >= 75 and _create_once(
+        name = names.get(category_id, "esta categoría")
+        payload = {"category_id": category_id, "category_name": name, "month": period}
+        # "Superó" reemplaza a "ya alcanzó": al pasar del 100% no se crea el
+        # aviso del 75%, y si ya existía, list_alerts lo oculta.
+        if percentage >= 100:
+            if _create_once(
+                db, household_id=household_id, user_id=None, kind="budget_exceeded",
+                message=f"El presupuesto de \"{name}\" superó su límite ({percentage:.0f}%).",
+                payload=payload,
+                dedupe_key=f"budget_exceeded:{category_id}:{period}",
+            ):
+                created += 1
+        elif percentage >= 75 and _create_once(
             db, household_id=household_id, user_id=None, kind="budget_warning",
-            message=f"El presupuesto de esta categoría ya alcanzó {percentage:.0f}%.",
-            payload={"category_id": category_id, "month": period},
+            message=f"El presupuesto de \"{name}\" ya alcanzó {percentage:.0f}%.",
+            payload=payload,
             dedupe_key=f"budget_warning:{category_id}:{period}",
         ):
             created += 1

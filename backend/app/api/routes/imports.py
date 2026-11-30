@@ -212,12 +212,42 @@ def _parse_csv(content: bytes, mapping_raw: str | None, date_format_raw: str | N
             "amount": _parse_money(source[mapping.amount]),
             "description": description,
         })
+    _assign_fingerprints(rows)
     return headers, mapping, date_format, rows
 
 
-def _fingerprint(row: dict) -> str:
-    canonical = f"{row['date'].isoformat()}|{row['amount']:.4f}|{row['description'] or ''}"
+def _fingerprint_base(row: dict) -> str:
+    return f"{row['date'].isoformat()}|{row['amount']:.4f}|{row['description'] or ''}"
+
+
+def _fingerprint(row: dict, occurrence: int = 0) -> str:
+    """Huella de una fila: ``fecha|monto|descripción[|n]``.
+
+    ``n`` es la ocurrencia de filas idénticas dentro del mismo archivo (0 la
+    primera, 1 la segunda...): dos cafés iguales el mismo día son dos
+    movimientos legítimos y deben importarse ambos, pero re-importar el mismo
+    archivo produce las mismas huellas y se detecta como duplicado. Con n=0
+    no se añade sufijo, así que la huella coincide con la del formato
+    anterior y los archivos ya importados se siguen reconociendo.
+    """
+    canonical = _fingerprint_base(row)
+    if occurrence:
+        canonical = f"{canonical}|{occurrence}"
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _assign_fingerprints(rows: list[dict]) -> None:
+    """Calcula la huella de cada fila sobre el archivo completo (antes de
+    filtrar la selección), para que la ocurrencia ``n`` no dependa de qué
+    filas eligió el usuario. También marca ``repeat`` (fila idéntica a una
+    anterior del archivo) para el aviso ``file``."""
+    seen: dict[str, int] = {}
+    for row in rows:
+        base = _fingerprint_base(row)
+        occurrence = seen.get(base, 0)
+        seen[base] = occurrence + 1
+        row["fingerprint"] = _fingerprint(row, occurrence)
+        row["repeat"] = occurrence > 0
 
 
 def _batch_direct_duplicate_notes(
@@ -247,7 +277,7 @@ def _batch_direct_duplicate_notes(
 
 
 def _fingerprint_set(rows: list[dict]) -> set[str]:
-    return {_fingerprint(row) for row in rows}
+    return {row["fingerprint"] for row in rows}
 
 
 def _existing_fingerprints(
@@ -275,14 +305,12 @@ def _preview_rows(db, household_id: str, user_id: str, account_id: str, rows: li
     # fingerprints) en vez de ~2 por fila.
     direct_notes = _batch_direct_duplicate_notes(db, household_id, user_id, rows)
     existing_fps = _existing_fingerprints(db, household_id, account_id, rows)
-    file_fingerprints: set[str] = set()
     result = []
     for row in rows:
-        fp = _fingerprint(row)
+        fp = row["fingerprint"]
         reasons = []
-        if fp in file_fingerprints:
+        if row["repeat"]:
             reasons.append("file")
-        file_fingerprints.add(fp)
         if fp in existing_fps:
             reasons.append("fingerprint")
         if (row["description"] or "") in direct_notes.get(
@@ -291,7 +319,10 @@ def _preview_rows(db, household_id: str, user_id: str, account_id: str, rows: li
             reasons.append("household")
         result.append(ImportPreviewRow(
             source_position=row["position"], date=row["date"], amount=float(row["amount"]),
-            description=row["description"], duplicate_reasons=reasons, selected=not reasons,
+            description=row["description"], duplicate_reasons=reasons,
+            # Una repetición dentro del archivo es solo un aviso: se importa
+            # (dos movimientos idénticos el mismo día son legítimos).
+            selected=not [reason for reason in reasons if reason != "file"],
         ))
     return result
 
@@ -388,7 +419,6 @@ async def commit_import(
         )
         db.add(batch)
         db.flush()
-        file_fingerprints: set[str] = set()
         # Issue #37: pre-carga batch de duplicados y fingerprints (2 queries)
         # en vez de ~2 queries por fila en el bucle.
         direct_notes = _batch_direct_duplicate_notes(db, household_id, user.id, chosen)
@@ -401,11 +431,10 @@ async def commit_import(
                 "type": tx_type, "amount": _canonical_amount(amount), "category_id": category_id,
                 "account_id": account_id, "date": row["date"].isoformat(), "note": row["description"],
             }
-            fingerprint = _fingerprint(row)
+            fingerprint = row["fingerprint"]
             advisory_reasons = []
-            if fingerprint in file_fingerprints:
+            if row["repeat"]:
                 advisory_reasons.append("file")
-            file_fingerprints.add(fingerprint)
             if fingerprint in existing_fps:
                 advisory_reasons.append("fingerprint")
             if (row["description"] or "") in direct_notes.get(

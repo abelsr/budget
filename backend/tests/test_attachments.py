@@ -170,3 +170,65 @@ def test_delete_attachment_removes_file_and_record(client, world):
 
     tx = client.get("/transactions", headers=headers).json()[0]
     assert tx["attachments"] == []
+
+
+@pytest.mark.parametrize("content_type", ["image/svg+xml", "text/html", "image/x-icon"])
+def test_upload_rejects_types_outside_allowlist(client, world, content_type):
+    resp = upload(client, world["headers1"], world["tx1"].id, content=b"<svg onload=alert(1)>",
+                  filename="x.svg", content_type=content_type)
+    assert resp.status_code == 415
+
+
+@pytest.mark.parametrize("content_type", ["image/jpeg", "image/heic", "image/webp", "application/pdf"])
+def test_upload_accepts_allowlisted_types(client, world, content_type):
+    resp = upload(client, world["headers1"], world["tx1"].id, content_type=content_type)
+    assert resp.status_code == 201, resp.text
+
+
+def test_upload_reads_at_most_limit_plus_one_bytes(client, world, monkeypatch):
+    import tempfile
+
+    from app.api.routes import attachments as attachments_route
+
+    sizes = []
+    original = tempfile.SpooledTemporaryFile.read
+
+    def spy(self, *args):
+        sizes.append(args[0] if args else -1)
+        return original(self, *args)
+
+    monkeypatch.setattr(attachments_route, "MAX_ATTACHMENT_BYTES", 8)
+    monkeypatch.setattr(tempfile.SpooledTemporaryFile, "read", spy)
+    resp = upload(client, world["headers1"], world["tx1"].id, content=b"x" * 100)
+    assert resp.status_code == 413
+    assert 9 in sizes and -1 not in sizes
+
+
+def test_download_non_latin1_filename_uses_rfc5987(client, world):
+    from urllib.parse import unquote
+
+    name = "收据 😀 \"x\".png"
+    resp = upload(client, world["headers1"], world["tx1"].id, filename=name)
+    assert resp.status_code == 201
+    download = client.get(f"/attachments/{resp.json()['id']}", headers=world["headers1"])
+    assert download.status_code == 200
+    header = download.headers["content-disposition"]
+    assert header.startswith('inline; filename="')
+    assert header.encode("ascii")  # cabecera ASCII pura
+    stored = resp.json()["filename"]
+    assert "收据" in stored
+    assert unquote(header.split("filename*=UTF-8''", 1)[1]) == stored
+    assert download.headers["x-content-type-options"] == "nosniff"
+
+
+def test_delete_attachment_storage_error_returns_502_and_keeps_row(client, session, world, monkeypatch):
+    resp = upload(client, world["headers1"], world["tx1"].id)
+    attachment_id = resp.json()["id"]
+
+    def failing_delete(object_key: str) -> None:
+        raise storage.StorageError("minio caído")
+
+    monkeypatch.setattr(storage, "delete_attachment", failing_delete)
+    resp = client.delete(f"/attachments/{attachment_id}", headers=world["headers1"])
+    assert resp.status_code == 502
+    assert session.get(Attachment, attachment_id) is not None

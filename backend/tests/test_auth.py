@@ -714,3 +714,78 @@ def test_avatar_requires_authentication(client):
     assert client.post("/auth/me/avatar", files={"file": ("a.png", b"x", "image/png")}).status_code == 401
     assert client.get("/auth/me/avatar").status_code == 401
     assert client.delete("/auth/me/avatar").status_code == 401
+
+
+def test_avatar_rejects_svg(client):
+    token = client.post(
+        "/auth/register",
+        json={"email": "svg@example.com", "password": "password123", "name": "S", "householdName": "H"},
+    ).json()["accessToken"]
+    client.cookies.clear()
+    resp = client.post(
+        "/auth/me/avatar",
+        files={"file": ("a.svg", b"<svg onload=alert(1)/>", "image/svg+xml")},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 415
+
+
+def test_emails_are_case_insensitive_on_register_login_and_join(client, session: Session):
+    resp = client.post(
+        "/auth/register",
+        json={"email": "  Ana@Example.COM ", "password": "password123", "name": "Ana", "householdName": "H"},
+    )
+    assert resp.status_code == 201
+    assert session.scalar(select(User.email)) == "ana@example.com"
+    client.cookies.clear()
+    # Mismo correo con otras mayúsculas: ya registrado.
+    dup = client.post(
+        "/auth/register",
+        json={"email": "ANA@example.com", "password": "password123", "name": "Ana", "householdName": "H"},
+    )
+    assert dup.status_code == 409
+    login = client.post("/auth/login", json={"email": "ANA@EXAMPLE.com", "password": "password123"})
+    assert login.status_code == 200
+    token = login.json()["accessToken"]
+    client.cookies.clear()
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
+    session.add(Invitation(
+        household_id=me["householdId"], token="tok-case", created_by_id=me["id"],
+        expires_at=_now() + timedelta(days=1),
+    ))
+    session.commit()
+    join = client.post(
+        "/auth/join",
+        json={"token": "tok-case", "email": "Ana@example.com", "password": "password123", "name": "Otra"},
+    )
+    assert join.status_code == 409
+
+
+def test_login_matches_legacy_mixed_case_rows(client, session: Session):
+    from app.core.security import hash_password
+
+    session.add(User(email="Legacy@Example.com", hashed_password=hash_password("password123"), name="L"))
+    session.commit()
+    resp = client.post("/auth/login", json={"email": "legacy@example.com", "password": "password123"})
+    assert resp.status_code == 200
+    # Y no se puede crear otra cuenta con el mismo correo en minúsculas.
+    client.cookies.clear()
+    dup = client.post(
+        "/auth/register",
+        json={"email": "legacy@example.com", "password": "password123", "name": "L", "householdName": "H"},
+    )
+    assert dup.status_code == 409
+
+
+def test_login_with_case_duplicate_legacy_rows_picks_matching_password(client, session: Session):
+    from app.core.security import hash_password
+
+    session.add(User(email="Dup@example.com", hashed_password=hash_password("first-pass1"), name="A"))
+    session.add(User(email="dup@example.com", hashed_password=hash_password("second-pass2"), name="B"))
+    session.commit()
+    for password, name in (("first-pass1", "A"), ("second-pass2", "B")):
+        client.cookies.clear()
+        resp = client.post("/auth/login", json={"email": "DUP@example.com", "password": password})
+        assert resp.status_code == 200
+        me = client.get("/auth/me", headers={"Authorization": f"Bearer {resp.json()['accessToken']}"})
+        assert me.json()["name"] == name

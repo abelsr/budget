@@ -43,3 +43,27 @@ def test_production_accepts_strong_configuration():
 def test_app_env_is_case_insensitive():
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         Settings(app_env="Production", jwt_secret="dev-secret-change-me")
+
+
+def _production(**overrides):
+    return Settings(
+        app_env="production", jwt_secret=STRONG_SECRET,
+        minio_access_key="custom-user", minio_secret_key="custom-secret-value", **overrides,
+    )
+
+
+def test_production_without_secure_cookie_logs_warning(caplog):
+    from app.main import log_startup_warnings
+
+    with caplog.at_level("WARNING", logger="app.startup"):
+        log_startup_warnings(_production(session_cookie_secure=False))
+    assert any("SESSION_COOKIE_SECURE" in record.getMessage() for record in caplog.records)
+
+
+def test_no_cookie_warning_when_secure_or_development(caplog):
+    from app.main import log_startup_warnings
+
+    with caplog.at_level("WARNING", logger="app.startup"):
+        log_startup_warnings(_production(session_cookie_secure=True))
+        log_startup_warnings(Settings(session_cookie_secure=False))
+    assert not [r for r in caplog.records if r.name == "app.startup"]
