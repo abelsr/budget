@@ -68,6 +68,10 @@ docker compose up -d --build
 The backend applies Alembic migrations on startup (`backend/entrypoint.sh`), so an
 empty database is ready to go on its own.
 
+**Deploying to a server?** Follow **[docs/deploy.md](docs/deploy.md)** (HTTPS,
+secrets, backups, monitoring, upgrades) and run `scripts/preflight.sh` before
+the first `docker compose up`.
+
 ## Security configuration
 
 This compose file is for a single-process self-host. Keep the backend and
@@ -108,7 +112,7 @@ PostgreSQL is mandatory for local backend runtime and Alembic migrations. Set
 ## Tests and CI
 
 ```bash
-cd backend  && uv run pytest      # 78 tests (in-memory SQLite)
+cd backend  && uv run pytest      # 330+ tests (in-memory SQLite)
 cd frontend && npm run build      # tsc -b + vite build
 ```
 
@@ -299,6 +303,7 @@ monitor such as Better Stack against the public HTTPS `/health` endpoint.
 
 ## Documentation
 
+- **[docs/deploy.md](docs/deploy.md)** — production deployment, operations and pre-launch checklist.
 - **[docs/plan.md](docs/plan.md)** — product and architecture decisions, current status.
 - **[docs/roadmap/](docs/roadmap/README.md)** — one file per pending item with scope, design, and acceptance criteria.
 - **[backend/README.md](backend/README.md)** — endpoints, migration workflow, and structure.
