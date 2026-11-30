@@ -24,6 +24,7 @@ import { parseAmount, toISODate } from "@/lib/format"
 import { useSnackbar } from "@/components/ui/snackbar"
 import { useOffline } from "@/lib/offline"
 import type { Frequency, Transaction, TransactionSplit, TransactionType } from "@/lib/types"
+import { ApiError } from "@/lib/api"
 
 /** Opciones del selector "Repetir". `null` = movimiento de una sola vez. */
 const repeatOptions: { value: Frequency | null; label: string }[] = [
@@ -194,6 +195,12 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
             navigator.vibrate?.(10)
             onDone()
           }
+        },
+        onError: (error) => {
+          // Without this the sheet stayed open with no feedback at all.
+          console.error("No se pudo guardar el movimiento:", error)
+          const detail = error instanceof ApiError && typeof error.detail === "string" ? `: ${error.detail}` : ""
+          showSnackbar({ message: `No se pudo guardar el movimiento${detail}` })
         },
       },
     )

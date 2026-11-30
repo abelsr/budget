@@ -22,6 +22,7 @@ import { motion } from "motion/react"
 
 import { BrandMark } from "@/components/BrandMark"
 import { ProductPreview } from "@/components/ProductPreview"
+import { copyText } from "@/lib/clipboard"
 import { useLandingI18n, type Lang } from "@/lib/landing-i18n"
 import { springAppear } from "@/lib/springs"
 
@@ -508,14 +509,12 @@ function CopyButton({ text, label, doneLabel }: { text: string; label: string; d
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   async function onCopy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setCopied(false), 1600)
-    } catch {
-      /* Portapapeles bloqueado (http o permisos): el texto sigue seleccionable. */
-    }
+    // copyText falls back to execCommand on plain HTTP, where
+    // navigator.clipboard does not exist.
+    if (!(await copyText(text))) return
+    setCopied(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setCopied(false), 1600)
   }
 
   return (
