@@ -34,6 +34,8 @@ export const es = {
       "Registra gastos e ingresos en segundos, escanea tus tickets con IA y entiende hacia dónde va tu dinero cada mes. Todo en tu propio servidor.",
     ctaPrimary: "Empezar gratis",
     ctaSecondary: "Ver cómo funciona",
+    install: "Instálalo en tu servidor con un comando",
+    installManual: "o paso a paso",
     trust: ["Sin cuentas por miembro", "Tus datos, en tu casa", "Multi-dispositivo"],
   },
   features: {
@@ -116,9 +118,6 @@ export const es = {
     },
     lanNote:
       "Sin HTTPS no hay cámara en vivo ni instalación como app, y el tráfico no va cifrado. Úsalo solo en una red de confianza y no abras el puerto a internet.",
-    quickTitle: "Instalación rápida",
-    quickDesc: "Un asistente en la terminal pregunta lo necesario, genera las claves y arranca budget.",
-    manual: "O paso a paso:",
     copy: "Copiar",
     copied: "Copiado",
     guide: "Guía completa de despliegue",
@@ -194,6 +193,8 @@ export const en: Dict = {
       "Log expenses and income in seconds, scan your receipts with AI and understand where your money goes each month. All on your own server.",
     ctaPrimary: "Get started free",
     ctaSecondary: "See how it works",
+    install: "Install it on your server with one command",
+    installManual: "or step by step",
     trust: ["One account per member", "Your data, at home", "Multi-device"],
   },
   features: {
@@ -276,9 +277,6 @@ export const en: Dict = {
     },
     lanNote:
       "Without HTTPS there is no live camera or app install, and traffic is not encrypted. Use it only on a network you trust and never open the port to the internet.",
-    quickTitle: "Quick install",
-    quickDesc: "A terminal wizard asks what it needs, generates the keys and starts budget.",
-    manual: "Or step by step:",
     copy: "Copy",
     copied: "Copied",
     guide: "Full deployment guide",
