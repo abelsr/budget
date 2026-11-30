@@ -1,7 +1,7 @@
 # In-app updater (compose profile "updater"). The docker CLI image already
 # ships the compose plugin; git runs the update, su-exec drops to the
 # repository owner for git, bash runs scripts/backup.sh.
-FROM docker:27.5-cli
+FROM docker:29.10-cli
 
 RUN apk add --no-cache bash git python3 su-exec
 
