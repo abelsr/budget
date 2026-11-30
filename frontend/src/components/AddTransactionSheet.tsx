@@ -249,7 +249,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
                 placeholder="0.00"
                 value={amountText}
                 onChange={(e) => setAmountText(e.target.value.replace(/[^0-9.,]/g, ""))}
-                className="tnum w-56 bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="tnum w-56 bg-transparent text-center text-5xl font-bold tracking-tight caret-primary outline-none placeholder:text-muted-foreground/40"
                 aria-label="Monto"
               />
             </div>
@@ -297,7 +297,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
                   className="size-7 shrink-0"
                 />
               ) : (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">?</span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/8 text-muted-foreground">?</span>
               )}
               <select
                 id="transaction-category"
@@ -383,7 +383,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
             />
           </div>
 
-          {type !== "transfer" && !splitMode && <details className="rounded-xl border border-border bg-secondary/40 px-3">
+          {type !== "transfer" && !splitMode && <details className="rounded-xl border border-border bg-card px-3">
             <summary className="flex h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-muted-foreground">
               <Repeat size={15} aria-hidden="true" />
               Opciones adicionales

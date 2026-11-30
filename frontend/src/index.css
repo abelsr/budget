@@ -87,15 +87,27 @@
     body { @apply bg-background text-foreground antialiased; font-optical-sizing: auto; }
     html { @apply font-sans; -webkit-text-size-adjust: 100%; }
     .tnum { font-variant-numeric: tabular-nums; }
+    /* Native checkboxes/radios follow the brand and the active theme. */
+    input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); color-scheme: light dark; }
 }
 
-/* Los controles compuestos no siempre heredan el foco de las primitivas UI. */
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+/* Los controles compuestos no siempre heredan el foco de las primitivas UI.
+   Vive en la capa base para que un componente pueda sustituirlo con utilidades
+   (p. ej. el monto grande del registro, que marca el foco con el caret). */
+@layer base {
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+}
+
+/* Dentro de una hoja (fondo --popover), las superficies "card" son campos y
+   grupos: usan el tono de input para quedar por encima del fondo, no debajo. */
+[data-slot="drawer-content"] > * {
+    --card: var(--secondary);
 }
 
 @layer utilities {
