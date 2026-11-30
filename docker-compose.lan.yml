@@ -1,0 +1,60 @@
+# Local-network overlay: no domain, no certificates. Traefik serves plain HTTP
+# on a single port and is the only service with a published port. Use it
+# together with the base file (never together with docker-compose.traefik.yml):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d --build
+#
+# (or set COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml in .env).
+#
+# The app answers on any host name or IP: http://192.168.1.50, http://nas.local...
+# Only use it on a network you trust: traffic is not encrypted. Without HTTPS
+# browsers disable the live camera preview (the scanner falls back to "Elegir
+# una imagen", which still opens the phone camera) and PWA install/offline.
+# Requires Docker Compose 2.24.4+ for `!reset`. See docs/deploy.md.
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --log.level=${TRAEFIK_LOG_LEVEL:-INFO}
+      - --ping=true
+      - --providers.docker=true
+      # Only containers labelled traefik.enable=true are routed (the frontend).
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports:
+      # The only port the stack publishes, e.g. LAN_PUBLISH=8080.
+      - "${LAN_PUBLISH:-80}:80"
+    volumes:
+      # Read-only access so Traefik can discover the frontend's labels.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  frontend:
+    # Reached by Traefik over the compose network; no host port.
+    ports: !reset []
+    labels:
+      - traefik.enable=true
+      # Any host name or IP the devices on the network use.
+      - traefik.http.routers.budget-lan.rule=PathPrefix(`/`)
+      - traefik.http.routers.budget-lan.entrypoints=web
+      - traefik.http.services.budget-lan.loadbalancer.server.port=8080
+
+  backend:
+    ports: !reset []
+    environment:
+      # Plain HTTP: a Secure cookie would be dropped and nobody could log in.
+      SESSION_COOKIE_SECURE: "false"
+
+  minio:
+    ports: !reset []

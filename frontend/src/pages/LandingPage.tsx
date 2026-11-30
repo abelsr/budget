@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ScanLine,
   Server,
+  ShieldAlert,
   ShieldCheck,
   Target,
   Users,
@@ -393,47 +394,67 @@ const DEPLOY_GUIDE_URL = "https://github.com/abelsr/budget/blob/main/docs/deploy
  * `shell` se muestra con prompt `$`; `env` es contenido del archivo .env.
  * Las líneas que empiezan con `#` son comentarios y no se copian.
  */
-const DEPLOY_SNIPPETS: { file: string; kind: "shell" | "env"; lines: string[] }[] = [
-  {
-    file: "terminal",
-    kind: "shell",
-    lines: [
-      "git clone https://github.com/abelsr/budget.git",
-      "cd budget && cp .env.example .env",
-    ],
-  },
-  {
-    file: ".env",
-    kind: "env",
-    lines: [
-      "# openssl rand -hex 32",
-      "JWT_SECRET=…",
-      "POSTGRES_PASSWORD=…",
-      "MINIO_ROOT_USER=budget",
-      "MINIO_ROOT_PASSWORD=…",
-    ],
-  },
-  {
-    file: ".env",
-    kind: "env",
-    lines: [
-      "COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml",
-      "DOMAIN=budget.example.com",
-      "ACME_EMAIL=you@example.com",
-      'CORS_ORIGINS=["https://budget.example.com"]',
-      "SESSION_COOKIE_SECURE=true",
-    ],
-  },
-  {
-    file: "terminal",
-    kind: "shell",
-    lines: [
-      "scripts/preflight.sh",
-      "docker compose up -d --build --wait",
-      "# → https://budget.example.com",
-    ],
-  },
-]
+type DeployMode = "domain" | "lan"
+type Snippet = { file: string; kind: "shell" | "env"; lines: string[] }
+
+const CLONE: Snippet = {
+  file: "terminal",
+  kind: "shell",
+  lines: ["git clone https://github.com/abelsr/budget.git", "cd budget && cp .env.example .env"],
+}
+const SECRETS: Snippet = {
+  file: ".env",
+  kind: "env",
+  lines: [
+    "# openssl rand -hex 32",
+    "JWT_SECRET=…",
+    "POSTGRES_PASSWORD=…",
+    "MINIO_ROOT_USER=budget",
+    "MINIO_ROOT_PASSWORD=…",
+  ],
+}
+const startSnippet = (url: string): Snippet => ({
+  file: "terminal",
+  kind: "shell",
+  lines: ["scripts/preflight.sh", "docker compose up -d --build --wait", `# → ${url}`],
+})
+
+/**
+ * Comandos de cada paso del despliegue por modo. Son iguales en ES y EN
+ * (código), así que viven aquí y no en el diccionario; el orden coincide con
+ * `t.deploy.steps[mode]`. `shell` se muestra con prompt `$`; `env` es
+ * contenido del archivo .env. Las líneas con `#` son comentarios y no se copian.
+ */
+const DEPLOY_SNIPPETS: Record<DeployMode, Snippet[]> = {
+  domain: [
+    CLONE,
+    SECRETS,
+    {
+      file: ".env",
+      kind: "env",
+      lines: [
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml",
+        "DOMAIN=budget.example.com",
+        "ACME_EMAIL=you@example.com",
+        'CORS_ORIGINS=["https://budget.example.com"]',
+        "SESSION_COOKIE_SECURE=true",
+      ],
+    },
+    startSnippet("https://budget.example.com"),
+  ],
+  lan: [
+    CLONE,
+    SECRETS,
+    {
+      file: ".env",
+      kind: "env",
+      lines: ["COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml", "LAN_PUBLISH=80"],
+    },
+    startSnippet("http://192.168.1.50"),
+  ],
+}
+
+const DEPLOY_MODES: DeployMode[] = ["domain", "lan"]
 
 function CopyButton({ text, label, doneLabel }: { text: string; label: string; doneLabel: string }) {
   const [copied, setCopied] = useState(false)
@@ -465,13 +486,14 @@ function CopyButton({ text, label, doneLabel }: { text: string; label: string; d
 
 function Deploy() {
   const { t } = useLandingI18n()
+  const [mode, setMode] = useState<DeployMode>("domain")
   const [active, setActive] = useState(0)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
-  const snippet = DEPLOY_SNIPPETS[active]
+  const snippet = DEPLOY_SNIPPETS[mode][active]
   const copyText = snippet.lines.filter((line) => !line.startsWith("#")).join("\n")
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const last = DEPLOY_SNIPPETS.length - 1
+    const last = DEPLOY_SNIPPETS[mode].length - 1
     const next =
       event.key === "ArrowDown" || event.key === "ArrowRight"
         ? active === last ? 0 : active + 1
@@ -493,8 +515,33 @@ function Deploy() {
       <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 lg:pt-24">
         <SectionIntro kicker={t.deploy.kicker} title={t.deploy.title} subtitle={t.deploy.subtitle} />
 
-        <ul className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          {t.deploy.requirements.map((item) => (
+        <div className="mt-8 flex justify-center">
+          <div role="group" aria-label={t.deploy.kicker} className="flex flex-col rounded-2xl bg-secondary p-1 sm:flex-row sm:rounded-full">
+            {DEPLOY_MODES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setMode(value)}
+                aria-pressed={mode === value}
+                className={`relative rounded-xl px-4 py-2 text-[14px] font-semibold transition-colors sm:rounded-full ${
+                  mode === value ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {mode === value && (
+                  <motion.span
+                    layoutId="deploy-mode"
+                    transition={springAppear}
+                    className="segment-thumb absolute inset-0 rounded-xl sm:rounded-full"
+                  />
+                )}
+                <span className="relative">{t.deploy.modes[value]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ul className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          {t.deploy.requirements[mode].map((item) => (
             <li
               key={item}
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground"
@@ -513,11 +560,11 @@ function Deploy() {
           className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
         >
           <div role="tablist" aria-orientation="vertical" aria-label={t.deploy.kicker} className="flex flex-col gap-2">
-            {t.deploy.steps.map((step, i) => {
+            {t.deploy.steps[mode].map((step, i) => {
               const selected = i === active
               return (
                 <button
-                  key={step.title}
+                  key={i}
                   ref={(el) => {
                     tabs.current[i] = el
                   }}
@@ -556,19 +603,19 @@ function Deploy() {
               role="tabpanel"
               id="deploy-panel"
               aria-labelledby={`deploy-tab-${active}`}
-              className="dark flex min-h-64 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] text-foreground shadow-2xl"
+              className="dark flex min-h-44 flex-1 lg:min-h-64 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] text-foreground shadow-2xl"
             >
               <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
                 <span className="size-2.5 rounded-full bg-white/15" />
                 <span className="size-2.5 rounded-full bg-white/15" />
                 <span className="size-2.5 rounded-full bg-white/15" />
                 <span className="ml-3 font-mono text-[12px] text-muted-foreground">{snippet.file}</span>
-                <CopyButton key={active} text={copyText} label={t.deploy.copy} doneLabel={t.deploy.copied} />
+                <CopyButton key={`${mode}-${active}`} text={copyText} label={t.deploy.copy} doneLabel={t.deploy.copied} />
               </div>
               <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed">
                 {snippet.lines.map((line) => (
                   <motion.div
-                    key={`${active}-${line}`}
+                    key={`${mode}-${active}-${line}`}
                     initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={springAppear}
@@ -592,6 +639,13 @@ function Deploy() {
                 ))}
               </pre>
             </div>
+
+            {mode === "lan" && (
+              <p className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-[13px] leading-relaxed">
+                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warning" />
+                {t.deploy.lanNote}
+              </p>
+            )}
 
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[13px] leading-relaxed text-muted-foreground">{t.deploy.after}</p>

@@ -1,9 +1,13 @@
 # Deploying budget (v1)
 
-This guide takes a fresh Linux server to a running, backed-up instance served
-over HTTPS. It assumes Docker Engine with the compose plugin, a domain name
-pointing at the server (an `A`/`AAAA` record such as `budget.example.com`), and
-ports 80 and 443 open.
+This guide takes a fresh Linux server to a running, backed-up instance. It
+assumes Docker Engine with the compose plugin (2.24.4+) and one of:
+
+- **A domain** pointing at the server (an `A`/`AAAA` record such as
+  `budget.example.com`) and port 443 open: HTTPS with Let's Encrypt
+  (section 3, option A).
+- **A local network only**, no domain: plain HTTP on one port for the devices
+  at home (section 3, option B).
 
 Architecture in production:
 
@@ -34,10 +38,11 @@ Fill in at least:
 | `JWT_SECRET` | `openssl rand -hex 32` |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | your own; password ≥ 16 chars (`openssl rand -hex 16`) |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 16` (required; only applied when the volume is first created) |
-| `SESSION_COOKIE_SECURE` | `true` |
+| `SESSION_COOKIE_SECURE` | `true` (not needed on a local network, option B) |
 | `CORS_ORIGINS` | `["https://budget.example.com"]` |
 | `FRONTEND_PUBLISH` | `127.0.0.1:8081` with Caddy on the same host (ignored with the Traefik overlay) |
-| `DOMAIN` / `ACME_EMAIL` | only with the bundled Traefik (section 3, option A) |
+| `DOMAIN` / `ACME_EMAIL` | only with the bundled Traefik over HTTPS (section 3, option A) |
+| `LAN_PUBLISH` | only on a local network without a domain (section 3, option B) |
 | `OPENROUTER_API_KEY` | optional; without it the receipt scanner answers 501 |
 
 Then run the check. It must end with "Ready to deploy":
@@ -54,12 +59,13 @@ docker compose ps          # db, minio, backend and frontend should be healthy
 curl -fsS http://127.0.0.1:8081/api/health
 ```
 
-With the bundled Traefik (section 3, option A), configure its variables first
-and check `https://<DOMAIN>/api/health` instead; port 8081 is not published.
+With the bundled Traefik (section 3, options A and B), configure its variables
+first and check `https://<DOMAIN>/api/health` (or `http://<server-ip>/api/health`
+on a local network) instead; port 8081 is not published.
 
 The backend applies Alembic migrations on every start (`backend/entrypoint.sh`).
 
-## 3. Put HTTPS in front
+## 3. Put a proxy in front
 
 ### Option A: bundled Traefik (recommended, one public port)
 
@@ -107,7 +113,48 @@ Notes:
 - Traefik reads the Docker socket (read-only) to discover the frontend's labels.
 - Requires Docker Compose 2.24.4 or newer (`!reset` in the overlay).
 
-### Option B: Caddy on the same host
+### Option B: local network, no domain (one port, plain HTTP)
+
+For a home server that only the devices on your network use (a NAS, a mini PC,
+a Raspberry Pi). `docker-compose.lan.yml` adds Traefik on a single HTTP port
+and removes every other published port. It needs no domain and no
+certificate, and it answers on any host name or IP (`http://192.168.1.50`,
+`http://nas.local`).
+
+Add to `.env` (instead of the option A variables):
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml
+LAN_PUBLISH=80        # or another port, e.g. 8080
+```
+
+`SESSION_COOKIE_SECURE` and `CORS_ORIGINS` are not needed: the overlay forces
+`SESSION_COOKIE_SECURE=false` (a Secure cookie is dropped over HTTP), and the
+browser only talks to its own origin. Then:
+
+```bash
+scripts/preflight.sh
+docker compose up -d --build --wait
+docker compose ps        # only traefik shows a host port: 0.0.0.0:80->80/tcp
+curl -fsS http://127.0.0.1/api/health
+```
+
+Give the server a fixed IP (a DHCP reservation in your router) so the address
+does not change. What you give up without HTTPS:
+
+- Traffic is not encrypted. Use it only on a network you trust, and **never
+  forward the port to the internet from your router**. For access from outside,
+  use a VPN (WireGuard, Tailscale) or option A.
+- Browsers block the live camera preview. The receipt scanner still works
+  through **Elegir una imagen**, which on a phone opens the camera app.
+- The app cannot be installed as a PWA and does not cache itself for offline
+  use (service workers need HTTPS). It works normally in the browser.
+
+Do not combine this overlay with `docker-compose.traefik.yml`. To move to a
+domain later, switch `COMPOSE_FILE` to option A and add its variables; the data
+volumes stay the same.
+
+### Option C: Caddy on the same host
 
 `/etc/caddy/Caddyfile`:
 
@@ -122,7 +169,7 @@ budget.example.com {
 Caddy obtains and renews the certificate automatically and sends
 `X-Forwarded-For` and `X-Forwarded-Proto`.
 
-### Option C: an existing Traefik / Dokploy
+### Option D: an existing Traefik / Dokploy
 
 Do not use `docker-compose.traefik.yml` here. Attach the `frontend` service to the proxy's Docker network, route the domain
 to container port `8080`, enable Let's Encrypt, and add an HSTS header

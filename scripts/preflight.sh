@@ -63,27 +63,43 @@ else
   pass "POSTGRES_PASSWORD is set."
 fi
 
-secure="$(value SESSION_COOKIE_SECURE)"
-if [[ "$secure" != "true" ]]; then
-  fail "SESSION_COOKIE_SECURE must be true in production (the session cookie must only travel over HTTPS)."
-else
-  pass "SESSION_COOKIE_SECURE=true."
+compose_file="$(value COMPOSE_FILE)"
+lan=false
+[[ "$compose_file" == *docker-compose.lan.yml* ]] && lan=true
+if $lan && [[ "$compose_file" == *docker-compose.traefik.yml* ]]; then
+  fail "COMPOSE_FILE includes both docker-compose.lan.yml and docker-compose.traefik.yml; pick one."
 fi
 
+secure="$(value SESSION_COOKIE_SECURE)"
 cors="$(value CORS_ORIGINS)"
-if [[ -z "$cors" ]]; then
-  warn "CORS_ORIGINS is not set; the default only allows the local Vite dev server. Same-origin use through nginx works, but set it to your HTTPS origin, e.g. [\"https://budget.example.com\"]."
-elif [[ "$cors" == *"*"* ]]; then
-  fail "CORS_ORIGINS must not contain *."
-elif [[ "$cors" == *"http://"* ]]; then
-  fail "CORS_ORIGINS contains an http:// origin; use only your https:// origin."
+if $lan; then
+  # LAN mode (docker-compose.lan.yml): plain HTTP, the overlay forces
+  # SESSION_COOKIE_SECURE=false and the browser only talks to its own origin.
+  warn "Local-network mode: plain HTTP without encryption. Use it only on a network you trust; the live camera preview and PWA install need HTTPS."
 else
-  pass "CORS_ORIGINS=$cors"
+  if [[ "$secure" != "true" ]]; then
+    fail "SESSION_COOKIE_SECURE must be true in production (the session cookie must only travel over HTTPS)."
+  else
+    pass "SESSION_COOKIE_SECURE=true."
+  fi
+
+  if [[ -z "$cors" ]]; then
+    warn "CORS_ORIGINS is not set; the default only allows the local Vite dev server. Same-origin use through nginx works, but set it to your HTTPS origin, e.g. [\"https://budget.example.com\"]."
+  elif [[ "$cors" == *"*"* ]]; then
+    fail "CORS_ORIGINS must not contain *."
+  elif [[ "$cors" == *"http://"* ]]; then
+    fail "CORS_ORIGINS contains an http:// origin; use only your https:// origin."
+  else
+    pass "CORS_ORIGINS=$cors"
+  fi
 fi
 
 domain="$(value DOMAIN)"
 frontend_publish="$(value FRONTEND_PUBLISH)"
-if [[ -n "$domain" ]]; then
+if $lan; then
+  lan_publish="$(value LAN_PUBLISH)"
+  pass "Local-network overlay: only ${lan_publish:-80} is published (Traefik, HTTP)."
+elif [[ -n "$domain" ]]; then
   # Traefik mode (docker-compose.traefik.yml): only Traefik publishes a port.
   traefik_publish="$(value TRAEFIK_PUBLISH)"
   pass "DOMAIN=$domain (Traefik overlay; only ${traefik_publish:-443} is published)."
@@ -95,7 +111,7 @@ if [[ -n "$domain" ]]; then
   if [[ -n "$cors" && "$cors" != *"https://$domain"* ]]; then
     fail "CORS_ORIGINS does not include https://$domain."
   fi
-  if [[ "$(value COMPOSE_FILE)" != *docker-compose.traefik.yml* ]]; then
+  if [[ "$compose_file" != *docker-compose.traefik.yml* ]]; then
     warn "COMPOSE_FILE does not include docker-compose.traefik.yml; remember to pass -f docker-compose.yml -f docker-compose.traefik.yml on every command."
   fi
 elif [[ -z "$frontend_publish" || "$frontend_publish" != 127.0.0.1:* ]]; then
