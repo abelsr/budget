@@ -45,9 +45,24 @@ export function useQuickAdd() {
 
 /**
  * Owns the single quick-entry drawer for the whole app shell. Renders the
- * floating triggers (FAB on mobile, "Registrar" on desktop) and lets any
- * descendant open the sheet through `useQuickAdd()`.
+ * mobile FAB and lets any descendant open the sheet through `useQuickAdd()`;
+ * the desktop trigger is `QuickAddButton`, placed inside the app header.
  */
+/** Desktop "Registrar" button; lives in the app header, not floating over it. */
+export function QuickAddButton() {
+  const openQuickAdd = useQuickAdd()
+  return (
+    <button
+      type="button"
+      onClick={() => openQuickAdd()}
+      className="pressable flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-strong"
+    >
+      <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+      Registrar
+    </button>
+  )
+}
+
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [type, setType] = useState<TransactionType>("expense")
@@ -65,15 +80,6 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         className="pressable fixed right-5 bottom-24 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 md:hidden"
       >
         <Plus size={28} strokeWidth={2.5} />
-      </button>
-      <button
-        type="button"
-        onClick={() => openSheet()}
-        aria-label="Registrar movimiento"
-        className="pressable fixed top-3 right-8 z-50 hidden items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary-strong md:flex"
-      >
-        <Plus size={15} strokeWidth={2.5} />
-        Registrar
       </button>
       <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
         <DrawerContent className="mx-auto h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-lg md:h-auto md:max-h-[calc(100dvh-6rem)]">

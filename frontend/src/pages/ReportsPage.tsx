@@ -52,9 +52,9 @@ export function ReportsPage() {
     }
   }
 
-  return <div className="flex max-w-5xl flex-col gap-4">
+  return <div className="flex flex-col gap-4">
     <PageHeader title="Reportes" eyebrow="Analiza la evolución de tu hogar" />
-    <Card className="p-3">
+    <Card className="p-4">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Desde<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
         <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Hasta<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
@@ -74,8 +74,10 @@ export function ReportsPage() {
           <Metric label="Gastos" value={totalExpense} tone="bg-expense" />
         </div>
       </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-4"><h2 className="text-[15px] font-semibold">Ingresos y gastos por mes</h2><div className="mt-4 h-64" role="img" aria-label="Barras mensuales de ingresos y gastos"><ResponsiveContainer width="100%" height="100%"><BarChart data={monthly} margin={{ top: 8, right: 0, left: -18, bottom: 0 }}><XAxis dataKey="month" tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} /><YAxis tickFormatter={formatMoneyCompact} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} width={52} /><Tooltip cursor={{ fill: "var(--secondary)", radius: 8 }} content={<MoneyTooltip />} /><Bar dataKey="income" name="Ingresos" fill="var(--income)" radius={[6, 6, 6, 6]} maxBarSize={22} /><Bar dataKey="expense" name="Gastos" fill="var(--expense)" radius={[6, 6, 6, 6]} maxBarSize={22} /></BarChart></ResponsiveContainer></div><div className="mt-2 flex justify-center gap-4 text-[11px] text-muted-foreground"><span><i className="mr-1 inline-block size-2 rounded-sm bg-income" />Ingresos</span><span><i className="mr-1 inline-block size-2 rounded-sm bg-expense" />Gastos</span></div></Card>
       <Card className="p-4"><h2 className="text-[15px] font-semibold">Gastos por categoría</h2>{categoryData.length === 0 ? <p className="py-10 text-center text-[13px] text-muted-foreground">No hay gastos en este periodo.</p> : <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}><XAxis type="number" hide /><YAxis type="category" dataKey="name" width={100} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} /><Tooltip content={<MoneyTooltip />} /><Bar dataKey="total" name="Gastos" radius={[0, 6, 6, 0]} maxBarSize={22}>{categoryData.map((row) => <Cell key={row.categoryId} fill={row.color} />)}</Bar></BarChart></ResponsiveContainer></div>}</Card>
+      </div>
     </>}
   </div>
 }

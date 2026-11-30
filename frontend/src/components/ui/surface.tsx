@@ -75,6 +75,24 @@ export function PageHeader({
   )
 }
 
+/**
+ * Acción principal de una pantalla, con texto: en escritorio y móvil se lee
+ * distinto del "+" flotante (registrar movimiento). Usa `--brand` y no
+ * `--primary` para mantener blanco sobre azul ≥ 4.5:1 también en oscuro.
+ */
+export function PrimaryAction({ label, onClick, icon }: { label: string; onClick: () => void; icon?: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="pressable flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-strong"
+    >
+      {icon}
+      {label}
+    </button>
+  )
+}
+
 /** Botón redondo de acción en encabezados y tarjetas. */
 export function IconButton({
   label,

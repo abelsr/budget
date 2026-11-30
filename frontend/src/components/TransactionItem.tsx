@@ -70,10 +70,16 @@ export function TransactionItem({
     <>
       <li
         className={`pressable flex cursor-pointer items-center gap-3 px-4 py-3 ${
-          ledger ? "md:grid md:grid-cols-[minmax(0,1fr)_10rem_auto] md:gap-4" : ""
+          ledger ? "md:grid md:grid-cols-[2.5rem_minmax(0,1fr)_10rem_auto] md:gap-4" : ""
         }`}
         role="button"
+        tabIndex={0}
         onClick={() => !transaction.syncStatus && !syncBusy && setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
+          event.preventDefault()
+          if (!transaction.syncStatus && !syncBusy) setOpen(true)
+        }}
       >
         {brand ? (
           <BrandMedallion brand={brand} className="size-10 shrink-0" />
@@ -89,7 +95,7 @@ export function TransactionItem({
               {meta}
               {ledger && (
                 <>
-                  {meta && <span aria-hidden="true"> · </span>}
+                  {meta && <span aria-hidden="true" className="md:hidden"> · </span>}
                   <span className="md:hidden">{account?.name ?? "—"}</span>
                 </>
               )}

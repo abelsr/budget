@@ -30,7 +30,7 @@ export function MerchantRulesPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-6">
+    <main className="flex max-w-3xl flex-col gap-5 pb-6">
       <header className="flex min-h-11 items-center gap-3 px-1">
         <Link to="/app/ajustes" aria-label="Volver a ajustes" className="pressable rounded-full p-2 text-muted-foreground"><ArrowLeft size={20} /></Link>
         <div>

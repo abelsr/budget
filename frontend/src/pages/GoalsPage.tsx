@@ -3,7 +3,7 @@ import { MoreHorizontal, PiggyBank, Plus } from "lucide-react"
 
 import { CategoryIcon } from "@/components/CategoryIcon"
 import { SavingsGoalContributionSheet, SavingsGoalFormSheet } from "@/components/SavingsGoalSheets"
-import { Card, EmptyState, IconButton, PageHeader } from "@/components/ui/surface"
+import { Card, EmptyState, PageHeader, PrimaryAction } from "@/components/ui/surface"
 import { formatMoney } from "@/lib/format"
 import { useAccounts, useGoals, useUpdateGoal } from "@/lib/queries"
 import type { SavingsGoal } from "@/lib/types"
@@ -20,8 +20,8 @@ export function GoalsPage() {
   const visibleGoals = goals.filter((goal) => showArchived || !goal.archived)
   function edit(goal?: SavingsGoal) { setEditing(goal); setFormOpen(true) }
 
-  return <div className="flex max-w-4xl flex-col gap-5">
-    <PageHeader title="Metas de ahorro" eyebrow="Aportes manuales, independientes de tus movimientos." action={<IconButton label="Crear meta de ahorro" variant="primary" onClick={() => edit()}><Plus size={20} strokeWidth={2.5} /></IconButton>} />
+  return <div className="flex flex-col gap-5">
+    <PageHeader title="Metas de ahorro" eyebrow="Aportes manuales, independientes de tus movimientos." action={<PrimaryAction label="Nueva meta" onClick={() => edit()} icon={<Plus size={16} strokeWidth={2.5} aria-hidden="true" />} />} />
     {goals.some((goal) => goal.archived) && <label className="flex w-fit cursor-pointer items-center gap-2 px-1 text-[12px] text-muted-foreground"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Mostrar archivadas</label>}
     {isLoading ? <Card className="py-12 text-center text-[13px] text-muted-foreground">Cargando metas...</Card> : visibleGoals.length === 0 ? <Card><EmptyState icon={<PiggyBank size={26} />} title="Sin metas de ahorro" hint="Define lo que quieres alcanzar y registra tus aportes manuales." action={<button onClick={() => edit()} className="pressable rounded-full bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground">Crear meta</button>} /></Card> : <div className="grid gap-4 md:grid-cols-2">{visibleGoals.map((goal) => <GoalCard key={goal.id} goal={goal} accountName={accounts.find((account) => account.id === goal.accountId)?.name} onEdit={() => edit(goal)} onContribute={() => { setContributing(goal); setContributionOpen(true) }} onArchive={() => updateGoal.mutate({ id: goal.id, archived: !goal.archived })} />)}</div>}
     <SavingsGoalFormSheet open={formOpen} onOpenChange={setFormOpen} goal={editing} />

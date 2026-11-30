@@ -4,7 +4,7 @@ import { CalendarClock, ChevronRight, CreditCard, Landmark, PiggyBank, Plus, Wal
 import { InstalmentPlanSheet } from "@/components/InstalmentPlanSheets"
 import { AccountFormSheet } from "@/components/AccountFormSheet"
 import { AccountCard } from "@/components/AccountCard"
-import { Card, EmptyState, PageHeader } from "@/components/ui/surface"
+import { Card, EmptyState, PageHeader, PrimaryAction } from "@/components/ui/surface"
 import { formatMoney } from "@/lib/format"
 import { useAccounts, useInstalmentPlans } from "@/lib/queries"
 import type { Account, AccountKind, InstalmentPlan } from "@/lib/types"
@@ -36,19 +36,12 @@ export function AccountsPage() {
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 lg:max-w-4xl">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Cuentas"
         action={
           // Etiqueta explícita: el "+" flotante global registra movimientos, no cuentas.
-          <button
-            type="button"
-            onClick={openCreate}
-            className="pressable flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
-          >
-            <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-            Nueva cuenta
-          </button>
+          <PrimaryAction label="Nueva cuenta" onClick={openCreate} icon={<Plus size={16} strokeWidth={2.5} aria-hidden="true" />} />
         }
       />
 
@@ -69,13 +62,13 @@ export function AccountsPage() {
           />
         </Card>
       ) : (
-        <>
-          <SummaryCard accounts={sharedAccounts} />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+          <div className="lg:sticky lg:top-24"><SummaryCard accounts={sharedAccounts} /></div>
           <div className="space-y-6">
             <AccountSection title="Del hogar" accounts={sharedAccounts} onEdit={openEdit} />
             <AccountSection title="Personales" accounts={personalAccounts} onEdit={openEdit} empty="Crea una cuenta personal para llevarla en privado." />
           </div>
-        </>
+        </div>
       )}
 
       <AccountFormSheet

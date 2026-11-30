@@ -16,7 +16,7 @@ import { motion } from "motion/react"
 import { springIndicator } from "@/lib/springs"
 import { useHousehold, useMembers } from "@/lib/queries"
 import { useAuth } from "@/lib/auth"
-import { QuickAddProvider } from "@/components/AddTransactionSheet"
+import { QuickAddButton, QuickAddProvider } from "@/components/AddTransactionSheet"
 import { BrandMark } from "@/components/BrandMark"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import { AlertsButton } from "@/components/AlertsSheet"
@@ -30,6 +30,9 @@ type NavigationItem = {
   to?: string
   disabled?: boolean
 }
+
+/** One content column for header and pages: pages must not set their own max width. */
+const CONTENT_WIDTH = "mx-auto w-full max-w-2xl px-4 md:max-w-none md:px-8 xl:max-w-7xl xl:px-10"
 
 const homeTab = { to: "/app", label: "Inicio", icon: LayoutDashboard }
 const transactionsTab = { to: "/app/transacciones", label: "Movimientos", icon: ArrowLeftRight }
@@ -144,8 +147,17 @@ export function AppShell() {
       {/* Contenido */}
       <main className="pb-28 md:pb-10 md:pl-52">
         {(!online || pending.length > 0) && <OfflineBanner online={online} pending={pending.length} cacheUpdatedAt={cacheUpdatedAt} />}
-        <header className="hidden h-15 items-center justify-end border-b bg-card/80 px-8 backdrop-blur-sm md:flex">
-          <span className="mr-28"><AlertsButton /></span>
+        {/* Barra superior (escritorio): mismas medidas que el contenido para que
+            "Registrar" quede alineado con el borde derecho de cada página. */}
+        <header className="material-bar sticky top-0 z-30 hidden border-b md:block">
+          <div className={`${CONTENT_WIDTH} flex h-16 items-center justify-between gap-4`}>
+            <p className="truncate text-[13px] font-medium text-muted-foreground">{householdName}</p>
+            <div className="flex items-center gap-2">
+              <TicketScannerButton variant="icon" />
+              <AlertsButton />
+              <QuickAddButton />
+            </div>
+          </div>
         </header>
         {/* Barra superior (móvil): perfil a la izquierda, escáner y alertas a la derecha. */}
         <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),1rem)] md:hidden">
@@ -157,7 +169,7 @@ export function AppShell() {
             <AlertsButton />
           </div>
         </header>
-        <div className="mx-auto w-full max-w-2xl px-4 pt-4 md:max-w-3xl md:pt-7 lg:max-w-6xl lg:px-8 2xl:max-w-7xl">
+        <div className={`${CONTENT_WIDTH} pt-4 md:pt-8`}>
           <Outlet />
         </div>
       </main>

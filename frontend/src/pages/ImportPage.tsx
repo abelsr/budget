@@ -114,7 +114,7 @@ export function ImportPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-6"
+      className="flex flex-col gap-5 pb-6"
     >
       <PageHeader title="Importar movimientos" back={() => navigate(-1)} />
 

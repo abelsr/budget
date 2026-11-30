@@ -60,50 +60,57 @@ export function SettingsPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-4"
+      className="flex flex-col gap-5 pb-4"
     >
       <PageHeader title="Ajustes" />
 
-      <Section>
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <ProfileAvatar name={session?.name ?? "Mi perfil"} hasAvatar={session?.hasAvatar ?? false} avatarUpdatedAt={session?.avatarUpdatedAt ?? null} className="size-11 rounded-full bg-primary/10 text-[15px] font-semibold text-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold">{session?.name}</p>
-            <p className="truncate text-[12px] text-muted-foreground">{session?.email}</p>
-          </div>
-        </div>
-        <Row icon={<UserRound size={16} />} label="Mi cuenta" onClick={() => setProfileOpen(true)} />
-        <Row
-          icon={<Users size={16} />}
-          label="Miembros del hogar"
-          value={members.length ? `${members.length}` : undefined}
-          onClick={() => setMembersOpen(true)}
-        />
-        <Row icon={<Tags size={16} />} label="Categorías" to="/app/ajustes/categorias" />
-        <Row icon={<Tags size={16} />} label="Reglas de comercios" to="/app/ajustes/reglas-de-comercios" />
-        <Row icon={<Repeat size={16} />} label="Recurrentes" to="/app/ajustes/recurrentes" />
-        <Row icon={<WalletCards size={16} />} label="Presupuestos" to="/app/presupuestos" />
-        <Row icon={<PiggyBank size={16} />} label="Metas de ahorro" to="/app/metas" />
-        <Row icon={<FileUp size={16} />} label="Importar movimientos" to="/app/importar" />
-        <ThemeRow theme={theme} setTheme={setTheme} />
-        <Row
-          icon={<BadgeDollarSign size={16} />}
-          label="Moneda del hogar"
-          value={household?.currencyCode ?? "—"}
-          detail={currencyNames[household?.currencyCode ?? ""]}
-          last
-        />
-      </Section>
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-5">
+          <Section title="Tu cuenta y hogar">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <ProfileAvatar name={session?.name ?? "Mi perfil"} hasAvatar={session?.hasAvatar ?? false} avatarUpdatedAt={session?.avatarUpdatedAt ?? null} className="size-11 rounded-full bg-primary/10 text-[15px] font-semibold text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold">{session?.name}</p>
+                <p className="truncate text-[12px] text-muted-foreground">{session?.email}</p>
+              </div>
+            </div>
+            <Row icon={<UserRound size={16} />} label="Mi cuenta" onClick={() => setProfileOpen(true)} />
+            <Row
+              icon={<Users size={16} />}
+              label="Miembros del hogar"
+              value={members.length ? `${members.length}` : undefined}
+              onClick={() => setMembersOpen(true)}
+            />
+            <ThemeRow theme={theme} setTheme={setTheme} />
+            <Row
+              icon={<BadgeDollarSign size={16} />}
+              label="Moneda del hogar"
+              value={household?.currencyCode ?? "—"}
+              detail={currencyNames[household?.currencyCode ?? ""]}
+              last
+            />
+          </Section>
 
-      <Section>
-        <button
-          onClick={onLogout}
-          className="pressable flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[15px] font-semibold text-expense"
-        >
-          <LogOut size={16} />
-          Cerrar sesión
-        </button>
-      </Section>
+          <Section>
+            <button
+              onClick={onLogout}
+              className="pressable flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[15px] font-semibold text-expense"
+            >
+              <LogOut size={16} />
+              Cerrar sesión
+            </button>
+          </Section>
+        </div>
+
+        <Section title="Organización">
+          <Row icon={<Tags size={16} />} label="Categorías" to="/app/ajustes/categorias" />
+          <Row icon={<Tags size={16} />} label="Reglas de comercios" to="/app/ajustes/reglas-de-comercios" />
+          <Row icon={<Repeat size={16} />} label="Recurrentes" to="/app/ajustes/recurrentes" />
+          <Row icon={<WalletCards size={16} />} label="Presupuestos" to="/app/presupuestos" />
+          <Row icon={<PiggyBank size={16} />} label="Metas de ahorro" to="/app/metas" />
+          <Row icon={<FileUp size={16} />} label="Importar movimientos" to="/app/importar" last />
+        </Section>
+      </div>
 
       <p className="text-center text-[12px] text-muted-foreground">
         budget · v0.1.0 · autohospedado
@@ -125,7 +132,7 @@ function Section({
   return (
     <section>
       {title && <SectionTitle>{title}</SectionTitle>}
-      <div className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm">
+      <div className="card-sheen overflow-hidden rounded-[1.25rem] border border-border bg-card">
         {children}
       </div>
     </section>

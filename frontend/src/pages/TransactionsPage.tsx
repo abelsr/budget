@@ -116,7 +116,7 @@ export function TransactionsPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="flex max-w-3xl flex-col gap-4 lg:max-w-5xl"
+      className="flex flex-col gap-4"
     >
       <div className="hidden md:block">
         <PageHeader
@@ -134,7 +134,8 @@ export function TransactionsPage() {
         </h1>
       </header>
 
-      <section aria-label="Buscar y filtrar movimientos" className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-3.5">
+      <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <section aria-label="Buscar y filtrar movimientos" className="card-sheen rounded-[1.25rem] border border-border bg-card p-3 sm:p-3.5 lg:sticky lg:top-24 lg:p-4">
         <div className="flex items-center gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-secondary px-2.5 text-muted-foreground">
             <Search size={14} aria-hidden="true" />
@@ -149,14 +150,14 @@ export function TransactionsPage() {
           {hasFilters && <button type="button" onClick={clearFilters} className="pressable flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-primary hover:bg-primary-soft"><X size={14} aria-hidden="true" />Limpiar</button>}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Tipo de movimiento">
+        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible [&::-webkit-scrollbar]:hidden" role="group" aria-label="Tipo de movimiento">
           {(["", "expense", "income", "transfer"] as const).map((type) => {
             const label = type === "expense" ? "Gastos" : type === "income" ? "Ingresos" : type === "transfer" ? "Transferencias" : "Todos"
-            return <button key={label} type="button" onClick={() => setFilter("type", type)} aria-pressed={(filters.type ?? "") === type} className={`pressable h-8 shrink-0 rounded-full px-3 text-[12px] font-medium transition-colors ${(filters.type ?? "") === type ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-muted"}`}>{label}</button>
+            return <button key={label} type="button" onClick={() => setFilter("type", type)} aria-pressed={(filters.type ?? "") === type} className={`pressable h-8 shrink-0 rounded-full px-3 text-[12px] font-medium transition-colors ${(filters.type ?? "") === type ? "bg-foreground text-background" : "bg-secondary text-secondary-foreground hover:bg-muted"}`}>{label}</button>
           })}
         </div>
 
-        <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Periodo">
+        <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible [&::-webkit-scrollbar]:hidden" role="group" aria-label="Periodo">
           <CalendarDays size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
           {quickPeriods.map((period) => <button key={period.id} type="button" onClick={() => setPeriod(activePeriod === period.id ? null : period)} aria-pressed={activePeriod === period.id} className={`pressable h-8 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors ${activePeriod === period.id ? "border-primary bg-primary-soft text-primary" : "border-border bg-secondary text-muted-foreground hover:text-foreground"}`}>{period.label}</button>)}
           <button type="button" onClick={() => setAdvancedFiltersOpen((open) => !open)} aria-expanded={advancedFiltersOpen} aria-controls="advanced-transaction-filters" className={`pressable flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-medium transition-colors ${advancedFiltersOpen ? "border-primary bg-primary-soft text-primary" : "border-border bg-secondary text-muted-foreground hover:text-foreground"}`}><SlidersHorizontal size={14} aria-hidden="true" />Más filtros</button>
@@ -171,7 +172,7 @@ export function TransactionsPage() {
         }} />}
 
         {advancedFiltersOpen && (
-          <div id="advanced-transaction-filters" className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div id="advanced-transaction-filters" className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-1">
             <FilterSelect label="Categoría" value={filters.categoryId ?? ""} onChange={(value) => setFilter("categoryId", value)} options={categories.map((category) => [category.id, category.name])} />
             <FilterSelect label="Cuenta" value={filters.accountId ?? ""} onChange={(value) => setFilter("accountId", value)} options={accounts.map((account) => [account.id, account.name])} />
             <FilterSelect label="Miembro" value={filters.memberId ?? ""} onChange={(value) => setFilter("memberId", value)} options={members.map((member) => [member.id, member.name])} />
@@ -196,8 +197,8 @@ export function TransactionsPage() {
           {/* Cabecera de columnas, solo escritorio.
               `rounded-t-[1.25rem]` empareja con la esquina del Card; sin esto y sin
               `overflow-hidden`, el fondo se sale por arriba. */}
-          <div className="hidden items-center gap-4 rounded-t-[1.25rem] border-b border-border px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[minmax(0,1fr)_10rem_auto]">
-            <span>Movimiento</span>
+          <div className="hidden items-center gap-4 rounded-t-[1.25rem] border-b border-border px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[2.5rem_minmax(0,1fr)_10rem_auto]">
+            <span className="col-span-2">Movimiento</span>
             <span className="text-right">Cuenta</span>
             <span className="text-right">Importe</span>
           </div>
@@ -258,6 +259,7 @@ export function TransactionsPage() {
           )}
         </Card>
       )}
+      </div>
       {filters.accountId && accounts.find((account) => account.id === filters.accountId) && <ReconciliationSheet account={accounts.find((account) => account.id === filters.accountId)!} open={reconciliationOpen} onOpenChange={setReconciliationOpen} />}
     </motion.div>
   )

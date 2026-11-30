@@ -46,7 +46,7 @@ export function CategoriesPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springAppear}
-      className="flex max-w-2xl flex-col gap-5"
+      className="flex max-w-3xl flex-col gap-5"
     >
       <PageHeader
         title="Categorías"

@@ -5,7 +5,7 @@ import { BudgetBar } from "@/components/BudgetBar"
 import { BudgetFormSheet } from "@/components/BudgetFormSheet"
 import { CategoryIcon } from "@/components/CategoryIcon"
 import { MonthPicker } from "@/components/ui/month-picker"
-import { Card, EmptyState, IconButton, PageHeader } from "@/components/ui/surface"
+import { Card, EmptyState, PageHeader, PrimaryAction } from "@/components/ui/surface"
 import { capitalize, formatMoney } from "@/lib/format"
 import { useBudgets, useBudgetsStatus, useCategories } from "@/lib/queries"
 import type { Budget, BudgetStatus, Category } from "@/lib/types"
@@ -27,8 +27,8 @@ export function BudgetsPage() {
 
   const totalSpent = statuses.reduce((sum, status) => sum + status.spent, 0)
   const totalAvailable = statuses.reduce((sum, status) => sum + status.available, 0)
-  return <div className="flex max-w-3xl flex-col gap-5">
-    <PageHeader title="Presupuestos" eyebrow="Planifica por categoría, mes a mes." action={<IconButton label="Crear presupuesto" variant="primary" onClick={() => edit()}><Plus size={20} strokeWidth={2.5} /></IconButton>} />
+  return <div className="flex flex-col gap-5">
+    <PageHeader title="Presupuestos" eyebrow="Planifica por categoría, mes a mes." action={<PrimaryAction label="Nuevo presupuesto" onClick={() => edit()} icon={<Plus size={16} strokeWidth={2.5} aria-hidden="true" />} />} />
     <Card className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -37,7 +37,7 @@ export function BudgetsPage() {
         </div>
         <MonthPicker value={month} onChange={setMonth} label="Mes de presupuestos" />
       </div>
-      {isLoading ? <p className="py-12 text-center text-[13px] text-muted-foreground">Cargando presupuestos...</p> : statuses.length === 0 ? <EmptyState icon={<WalletCards size={26} />} title="Sin presupuestos para este mes" hint="Crea un límite por categoría para ver cuánto puedes gastar." action={<button onClick={() => edit()} className="pressable rounded-full bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground">Crear presupuesto</button>} /> : <ul className="mt-5 divide-y divide-border">{statuses.map((status) => <BudgetRow key={status.categoryId} status={status} category={categories.find((category) => category.id === status.categoryId)} onEdit={() => edit(effectiveBudget(status.categoryId))} />)}</ul>}
+      {isLoading ? <p className="py-12 text-center text-[13px] text-muted-foreground">Cargando presupuestos...</p> : statuses.length === 0 ? <EmptyState icon={<WalletCards size={26} />} title="Sin presupuestos para este mes" hint="Crea un límite por categoría para ver cuánto puedes gastar." action={<button onClick={() => edit()} className="pressable rounded-full bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground">Crear presupuesto</button>} /> : <ul className="mt-5 divide-y divide-border lg:grid lg:grid-cols-2 lg:gap-x-12 lg:divide-y-0 lg:[&>li]:border-b lg:[&>li]:border-border">{statuses.map((status) => <BudgetRow key={status.categoryId} status={status} category={categories.find((category) => category.id === status.categoryId)} onEdit={() => edit(effectiveBudget(status.categoryId))} />)}</ul>}
     </Card>
     <p className="px-2 text-[12px] leading-relaxed text-muted-foreground">Los límites predeterminados se aplican cuando no existe uno para el mes elegido. El sobrante solo se arrastra cuando activas esa opción.</p>
     <BudgetFormSheet open={formOpen} onOpenChange={setFormOpen} budget={editing} defaultMonth={month} />

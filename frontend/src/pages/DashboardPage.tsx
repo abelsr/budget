@@ -285,7 +285,7 @@ function AnalyticsCard({ concealed }: { concealed: boolean }) {
   const current = rows[rows.length - 1]
   const net = current ? current.income - current.expense : 0
   return (
-    <motion.section variants={item} className="dashboard-card p-4 lg:p-5">
+    <motion.section variants={item} className="dashboard-card flex h-full flex-col p-4 lg:p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">Ingresos vs gastos</h2>
         <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground">Últimos {ANALYTICS_MONTHS} meses</span>
@@ -302,7 +302,7 @@ function AnalyticsCard({ concealed }: { concealed: boolean }) {
       ) : rows.every((row) => row.income === 0 && row.expense === 0) ? (
         <p className="flex h-40 items-center justify-center text-[13px] text-muted-foreground">Aún no hay movimientos en estos meses.</p>
       ) : (
-        <div className="mt-3 h-40" role="img" aria-label={concealed ? "Ingresos y gastos por mes: montos ocultos" : `Ingresos y gastos por mes: ${rows.map((row) => `${row.label} ingresos ${formatMoney(row.income)}, gastos ${formatMoney(row.expense)}`).join("; ")}`}>
+        <div className="mt-3 h-40 lg:h-auto lg:min-h-40 lg:flex-1" role="img" aria-label={concealed ? "Ingresos y gastos por mes: montos ocultos" : `Ingresos y gastos por mes: ${rows.map((row) => `${row.label} ingresos ${formatMoney(row.income)}, gastos ${formatMoney(row.expense)}`).join("; ")}`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} barGap={3} barCategoryGap="28%" margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
