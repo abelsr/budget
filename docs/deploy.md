@@ -8,7 +8,7 @@ ports 80 and 443 open.
 Architecture in production:
 
 ```
-browser ──HTTPS──▶ reverse proxy (Caddy / Traefik / Dokploy)
+browser ──HTTPS :443──▶ reverse proxy (bundled Traefik / Caddy / Dokploy)
                      │  terminates TLS, adds X-Forwarded-For / -Proto
                      ▼
                    frontend (nginx, :8080 in the container)
@@ -36,7 +36,8 @@ Fill in at least:
 | `POSTGRES_PASSWORD` | `openssl rand -hex 16` (required; only applied when the volume is first created) |
 | `SESSION_COOKIE_SECURE` | `true` |
 | `CORS_ORIGINS` | `["https://budget.example.com"]` |
-| `FRONTEND_PUBLISH` | `127.0.0.1:8081` when the proxy runs on the same host |
+| `FRONTEND_PUBLISH` | `127.0.0.1:8081` with Caddy on the same host (ignored with the Traefik overlay) |
+| `DOMAIN` / `ACME_EMAIL` | only with the bundled Traefik (section 3, option A) |
 | `OPENROUTER_API_KEY` | optional; without it the receipt scanner answers 501 |
 
 Then run the check. It must end with "Ready to deploy":
@@ -53,11 +54,60 @@ docker compose ps          # db, minio, backend and frontend should be healthy
 curl -fsS http://127.0.0.1:8081/api/health
 ```
 
+With the bundled Traefik (section 3, option A), configure its variables first
+and check `https://<DOMAIN>/api/health` instead; port 8081 is not published.
+
 The backend applies Alembic migrations on every start (`backend/entrypoint.sh`).
 
 ## 3. Put HTTPS in front
 
-### Option A: Caddy on the same host (simplest)
+### Option A: bundled Traefik (recommended, one public port)
+
+`docker-compose.traefik.yml` adds Traefik and removes every other published
+port. The only port the host publishes is 443. Let's Encrypt issues the
+certificate through the TLS-ALPN-01 challenge, which also runs on 443, so port
+80 can stay closed.
+
+Add to `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml
+DOMAIN=budget.example.com
+ACME_EMAIL=you@example.com
+CORS_ORIGINS=["https://budget.example.com"]
+SESSION_COOKIE_SECURE=true
+```
+
+`COMPOSE_FILE` makes every plain `docker compose ...` command (including the
+backup scripts) use both files. Then:
+
+```bash
+scripts/preflight.sh
+docker compose up -d --build --wait
+docker compose ps        # only traefik shows a host port: 0.0.0.0:443->443/tcp
+curl -fsS https://budget.example.com/api/health
+```
+
+Notes:
+
+- The DNS record must point at the server before the first start; otherwise
+  the challenge fails and Traefik serves its self-signed default certificate.
+  It retries on its own; `docker compose logs traefik` shows the ACME errors.
+- To test without consuming Let's Encrypt rate limits, set
+  `ACME_CA_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory`,
+  then remove it and run `docker compose rm -sf traefik && docker volume rm <project>_letsencrypt`
+  before the real start.
+- `http://` is not served. HSTS (one year) makes browsers go straight to
+  `https://` after the first visit. If you want an `http://` → `https://`
+  redirect, publish port 80 as well and add a `web` entrypoint with
+  `--entrypoints.web.http.redirections.entrypoint.to=websecure`.
+- The MinIO console and the backend have no host port. Use
+  `docker compose exec` for maintenance, and an SSH tunnel for Uptime Kuma
+  (`127.0.0.1:3001`).
+- Traefik reads the Docker socket (read-only) to discover the frontend's labels.
+- Requires Docker Compose 2.24.4 or newer (`!reset` in the overlay).
+
+### Option B: Caddy on the same host
 
 `/etc/caddy/Caddyfile`:
 
@@ -72,9 +122,9 @@ budget.example.com {
 Caddy obtains and renews the certificate automatically and sends
 `X-Forwarded-For` and `X-Forwarded-Proto`.
 
-### Option B: Traefik / Dokploy
+### Option C: an existing Traefik / Dokploy
 
-Attach the `frontend` service to the proxy's Docker network, route the domain
+Do not use `docker-compose.traefik.yml` here. Attach the `frontend` service to the proxy's Docker network, route the domain
 to container port `8080`, enable Let's Encrypt, and add an HSTS header
 middleware. In this setup you can remove the `ports:` entry of `frontend`
 entirely, because the proxy reaches it over the Docker network.
@@ -160,9 +210,9 @@ as described below.
 ## Pre-launch checklist
 
 - [ ] `scripts/preflight.sh` ends with "Ready to deploy".
-- [ ] `https://budget.example.com` loads with a valid certificate; `http://` redirects to `https://`.
+- [ ] `https://budget.example.com` loads with a valid certificate; `http://` redirects to `https://` (or is closed, with the bundled Traefik).
 - [ ] Login works; after logging in, the browser shows the session cookie marked `Secure`.
-- [ ] Only ports 80/443 (and SSH) are open: `ss -tlnp`, plus a port scan from outside.
+- [ ] Only 443 (plus 80 if you added the redirect, and SSH) is open: `ss -tlnp`, plus a port scan from outside.
 - [ ] A receipt photo can be attached and opened; the camera opens in the scanner (HTTPS only).
 - [ ] The nightly backup ran, `verify-restore.sh` passed, and a copy exists off the server.
 - [ ] The uptime monitor alerts when `/api/health` fails (stop the backend briefly to test it).

@@ -81,8 +81,24 @@ else
   pass "CORS_ORIGINS=$cors"
 fi
 
+domain="$(value DOMAIN)"
 frontend_publish="$(value FRONTEND_PUBLISH)"
-if [[ -z "$frontend_publish" || "$frontend_publish" != 127.0.0.1:* ]]; then
+if [[ -n "$domain" ]]; then
+  # Traefik mode (docker-compose.traefik.yml): only Traefik publishes a port.
+  traefik_publish="$(value TRAEFIK_PUBLISH)"
+  pass "DOMAIN=$domain (Traefik overlay; only ${traefik_publish:-443} is published)."
+  if [[ -z "$(value ACME_EMAIL)" ]]; then
+    fail "ACME_EMAIL is required with the Traefik overlay (Let's Encrypt account)."
+  else
+    pass "ACME_EMAIL is set."
+  fi
+  if [[ -n "$cors" && "$cors" != *"https://$domain"* ]]; then
+    fail "CORS_ORIGINS does not include https://$domain."
+  fi
+  if [[ "$(value COMPOSE_FILE)" != *docker-compose.traefik.yml* ]]; then
+    warn "COMPOSE_FILE does not include docker-compose.traefik.yml; remember to pass -f docker-compose.yml -f docker-compose.traefik.yml on every command."
+  fi
+elif [[ -z "$frontend_publish" || "$frontend_publish" != 127.0.0.1:* ]]; then
   warn "FRONTEND_PUBLISH is '${frontend_publish:-8081}' (all interfaces). Behind a reverse proxy on the same host, use 127.0.0.1:8081 so plain HTTP is not exposed. Ignore this if your proxy reaches the container over the Docker network."
 else
   pass "Frontend is only published on localhost ($frontend_publish)."

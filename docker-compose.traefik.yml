@@ -1,0 +1,73 @@
+# Production overlay: Traefik terminates HTTPS and is the only service with a
+# published port. Use it together with the base file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d --build
+#
+# (or set COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml in .env so
+# a plain `docker compose ...` picks up both files).
+#
+# Certificates come from Let's Encrypt through the TLS-ALPN-01 challenge, which
+# runs entirely on port 443, so port 80 does not need to be open. Requires
+# Docker Compose 2.24.4+ for `!reset`.
+#
+# Required in .env: DOMAIN, ACME_EMAIL. See docs/deploy.md.
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --log.level=${TRAEFIK_LOG_LEVEL:-INFO}
+      - --ping=true
+      - --providers.docker=true
+      # Only containers labelled traefik.enable=true are routed (the frontend).
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL is required with Traefik (see docs/deploy.md)}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      # Override to test against the staging CA without hitting rate limits:
+      # ACME_CA_SERVER=https://acme-staging-v02.api.letsencrypt.org/directory
+      - --certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+    ports:
+      # The only port the stack publishes.
+      - "${TRAEFIK_PUBLISH:-443}:443"
+    volumes:
+      # Read-only access so Traefik can discover the frontend's labels.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  frontend:
+    # Reached by Traefik over the compose network; no host port.
+    ports: !reset []
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.budget.rule=Host(`${DOMAIN:?DOMAIN is required with Traefik (see docs/deploy.md)}`)
+      - traefik.http.routers.budget.entrypoints=websecure
+      - traefik.http.routers.budget.tls.certresolver=le
+      - traefik.http.routers.budget.middlewares=budget-hsts
+      - traefik.http.middlewares.budget-hsts.headers.stsSeconds=31536000
+      - traefik.http.middlewares.budget-hsts.headers.stsIncludeSubdomains=true
+      - traefik.http.services.budget.loadbalancer.server.port=8080
+
+  backend:
+    ports: !reset []
+
+  minio:
+    # Console unreachable from the host; use `docker compose exec minio mc ...`
+    # or temporarily publish it if you need the web console.
+    ports: !reset []
+
+volumes:
+  letsencrypt:
