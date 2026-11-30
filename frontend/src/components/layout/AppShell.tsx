@@ -23,6 +23,7 @@ import { AlertsButton } from "@/components/AlertsSheet"
 import { TicketScannerButton } from "@/components/TicketScanner"
 import { SnackbarProvider } from "@/components/ui/snackbar"
 import { useOffline } from "@/lib/offline"
+import { setMoneyCurrency } from "@/lib/format"
 
 type NavigationItem = {
   label: string
@@ -67,6 +68,10 @@ export function AppShell() {
   const { data: household, isError: householdError } = useHousehold()
   const { session } = useAuth()
   const { online, pending, cacheUpdatedAt } = useOffline()
+  // Se fija durante el render (no en un efecto) para que las páginas hijas,
+  // que renderizan después, ya formateen con la moneda del hogar. Es
+  // idempotente y solo cambia un formateador de módulo, no estado de React.
+  if (household) setMoneyCurrency(household.currencyCode)
   const householdName = householdError
     ? "Mi hogar"
     : (household?.name ?? "…")
@@ -100,7 +105,7 @@ export function AppShell() {
                 className={({ isActive }) =>
                   `pressable relative flex items-center gap-3 rounded-md px-3 py-2 text-[12px] font-medium transition-colors ${
                     isActive
-                      ? "text-primary"
+                      ? "text-primary-strong"
                       : "text-sidebar-foreground/80 hover:bg-sidebar-accent"
                   }`
                 }
@@ -145,7 +150,7 @@ export function AppShell() {
       </aside>
 
       {/* Contenido */}
-      <main className="pb-28 md:pb-10 md:pl-52">
+      <main className="pb-44 md:pb-10 md:pl-52">
         {(!online || pending.length > 0) && <OfflineBanner online={online} pending={pending.length} cacheUpdatedAt={cacheUpdatedAt} />}
         {/* Barra superior (escritorio): mismas medidas que el contenido para que
             "Registrar" quede alineado con el borde derecho de cada página. */}

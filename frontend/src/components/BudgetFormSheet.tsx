@@ -179,7 +179,7 @@ function BudgetForm({
                 onClick={() => setCategoryId(c.id)}
                 className={`pressable shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ${
                   categoryId === c.id
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-brand text-white"
                     : "bg-secondary text-secondary-foreground"
                 }`}
               >

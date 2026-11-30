@@ -69,7 +69,7 @@ export function TicketScannerButton({
                 <span />
               </span>
               <span className="relative min-w-0 flex-1 pr-16">
-                <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/25">
+                <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-brand text-white shadow-md shadow-brand/25">
                   <ScanLine size={20} />
                 </span>
                 <span className="block text-[17px] font-semibold tracking-tight">
@@ -79,7 +79,7 @@ export function TicketScannerButton({
                   Obtén los datos de tu compra en segundos.
                 </span>
               </span>
-              <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white">
                 <Sparkles size={16} />
               </span>
             </button>
@@ -312,7 +312,14 @@ function CameraStep({
     }
 
     openCamera()
-    return () => streamRef.current?.getTracks().forEach((track) => track.stop())
+    return () => {
+      // Marca la apertura como cancelada: si getUserMedia resuelve después de
+      // cerrar, `openCamera` detiene ese stream tardío en vez de dejar la
+      // cámara encendida.
+      cancelled = true
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
   }, [])
 
   function capture() {

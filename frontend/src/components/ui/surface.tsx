@@ -107,7 +107,7 @@ export function IconButton({
 }) {
   const tone =
     variant === "primary"
-      ? "bg-primary text-primary-foreground"
+      ? "bg-brand text-white"
       : "bg-secondary text-secondary-foreground"
   return (
     <button

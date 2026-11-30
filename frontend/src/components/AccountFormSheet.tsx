@@ -231,7 +231,7 @@ function AccountForm({
                   aria-pressed={selected}
                   className={`pressable flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-medium transition-colors ${
                     selected
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-brand text-white"
                       : "bg-secondary text-secondary-foreground"
                   }`}
                 >
@@ -350,7 +350,7 @@ function AccountForm({
                   aria-pressed={cardBrand === value}
                   className={`pressable flex-1 rounded-xl px-2 py-2.5 text-[12px] font-medium transition-colors ${
                     cardBrand === value
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-brand text-white"
                       : "bg-secondary text-secondary-foreground"
                   }`}
                 >

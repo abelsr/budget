@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import { BarChart3, Download } from "lucide-react"
+import { AlertTriangle, BarChart3, Download, RotateCcw } from "lucide-react"
 
+import { Skeleton } from "@/components/ui/skeleton"
 import { Card, EmptyState, PageHeader } from "@/components/ui/surface"
 import { formatMoney, formatMoneyCompact, toISODate } from "@/lib/format"
 import { seriesColor } from "@/lib/chart-colors"
-import { useCategories, useRangeSummary } from "@/lib/queries"
+import { isValidDateRange, useCategories, useRangeSummary } from "@/lib/queries"
 import { useTheme } from "@/lib/theme"
 import { apiFetchBlob } from "@/lib/api"
 
@@ -20,7 +21,14 @@ export function ReportsPage() {
   const [to, setTo] = useState(() => toISODate(new Date()))
   const [exportError, setExportError] = useState<string | null>(null)
   const [exporting, setExporting] = useState<string | null>(null)
-  const { data: summary } = useRangeSummary(from, to)
+  const rangeIncomplete = !from || !to
+  const rangeInvalid = !rangeIncomplete && !isValidDateRange(from, to)
+  const rangeError = rangeIncomplete
+    ? "Elige las dos fechas del periodo."
+    : rangeInvalid
+      ? "La fecha «Desde» no puede ser posterior a «Hasta»."
+      : null
+  const { data: summary, isPending, isError, refetch, isRefetching } = useRangeSummary(from, to)
   const { data: categories = [] } = useCategories()
   const { isDark } = useTheme()
   const monthly = summary?.monthly ?? []
@@ -56,16 +64,17 @@ export function ReportsPage() {
     <PageHeader title="Reportes" eyebrow="Analiza la evolución de tu hogar" />
     <Card className="p-4">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Desde<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
-        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Hasta<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
+        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Desde<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} aria-invalid={rangeError ? true : undefined} aria-describedby={rangeError ? "report-range-error" : undefined} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
+        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">Hasta<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} aria-invalid={rangeError ? true : undefined} aria-describedby={rangeError ? "report-range-error" : undefined} className="h-9 rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30" /></label>
         <fieldset className="flex flex-wrap gap-1" aria-label="Exportar reporte">
           <legend className="sr-only">Exportar reporte</legend>
-          {(["csv", "xlsx", "docx", "pdf"] as const).map((format) => <button key={format} type="button" onClick={() => void exportReport(format)} disabled={exporting !== null} className="pressable inline-flex h-9 items-center gap-1 rounded-full bg-secondary px-3 text-[11px] font-medium uppercase text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"><Download size={13} aria-hidden="true" />{exporting === format ? "Exportando" : format}</button>)}
+          {(["csv", "xlsx", "docx", "pdf"] as const).map((format) => <button key={format} type="button" onClick={() => void exportReport(format)} disabled={exporting !== null || rangeError !== null} className="pressable inline-flex h-9 items-center gap-1 rounded-full bg-secondary px-3 text-[11px] font-medium uppercase text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"><Download size={13} aria-hidden="true" />{exporting === format ? "Exportando" : format}</button>)}
         </fieldset>
       </div>
+      {rangeError && <p id="report-range-error" className="mt-2 text-[12px] font-medium text-expense" role="alert">{rangeError}</p>}
       {exportError && <p className="mt-2 text-[12px] text-expense" role="alert">No se pudo exportar el reporte: {exportError}</p>}
     </Card>
-    {monthly.length === 0 ? <Card><EmptyState icon={<BarChart3 size={26} />} title="Aún no hay datos para este periodo" hint="Elige otro rango o registra movimientos para ver tendencias y categorías." /></Card> : <>
+    {rangeError ? null : isPending ? <ReportsSkeleton /> : isError ? <Card><EmptyState icon={<AlertTriangle size={26} />} title="No se pudo cargar el reporte" hint="Revisa tu conexión e inténtalo de nuevo." action={<button type="button" onClick={() => void refetch()} disabled={isRefetching} className="pressable inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-brand-strong disabled:opacity-60"><RotateCcw size={15} aria-hidden="true" />{isRefetching ? "Reintentando..." : "Reintentar"}</button>} /></Card> : monthly.length === 0 ? <Card><EmptyState icon={<BarChart3 size={26} />} title="Aún no hay datos para este periodo" hint="Elige otro rango o registra movimientos para ver tendencias y categorías." /></Card> : <>
       <Card className="p-4 sm:p-5">
         <p className="text-[12px] font-medium text-muted-foreground">Balance neto del periodo</p>
         <p className={`tnum mt-1 text-[30px] leading-none font-semibold tracking-tight ${totalIncome >= totalExpense ? "" : "text-expense"}`}>{totalIncome >= totalExpense ? "+" : "−"}{formatMoney(Math.abs(totalIncome - totalExpense))}</p>
@@ -79,6 +88,16 @@ export function ReportsPage() {
       <Card className="p-4"><h2 className="text-[15px] font-semibold">Gastos por categoría</h2>{categoryData.length === 0 ? <p className="py-10 text-center text-[13px] text-muted-foreground">No hay gastos en este periodo.</p> : <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}><XAxis type="number" hide /><YAxis type="category" dataKey="name" width={100} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} /><Tooltip content={<MoneyTooltip />} /><Bar dataKey="total" name="Gastos" radius={[0, 6, 6, 0]} maxBarSize={22}>{categoryData.map((row) => <Cell key={row.categoryId} fill={row.color} />)}</Bar></BarChart></ResponsiveContainer></div>}</Card>
       </div>
     </>}
+  </div>
+}
+
+function ReportsSkeleton() {
+  return <div className="flex flex-col gap-4" aria-busy="true" aria-label="Cargando reporte">
+    <Card className="p-4 sm:p-5"><Skeleton className="h-3 w-36" /><Skeleton className="mt-2 h-8 w-48" /><div className="mt-4 grid grid-cols-2 gap-2"><Skeleton className="h-14 rounded-xl" /><Skeleton className="h-14 rounded-xl" /></div></Card>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="p-4"><Skeleton className="h-4 w-44" /><Skeleton className="mt-4 h-64 rounded-xl" /></Card>
+      <Card className="p-4"><Skeleton className="h-4 w-40" /><Skeleton className="mt-4 h-64 rounded-xl" /></Card>
+    </div>
   </div>
 }
 

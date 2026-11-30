@@ -189,7 +189,7 @@ export function TransactionsPage() {
             icon={<Receipt size={26} />}
             title={hasFilters ? "No encontramos movimientos" : "Todavía no hay movimientos"}
             hint={hasFilters ? "Prueba con otros filtros o vuelve a ver todos tus movimientos." : "Registra tu último gasto con el botón + y aparecerá aquí, agrupado por día."}
-            action={hasFilters ? <button onClick={clearFilters} className="pressable rounded-lg bg-primary px-3 py-2 text-[12px] font-medium text-primary-foreground">Limpiar filtros</button> : undefined}
+            action={hasFilters ? <button onClick={clearFilters} className="pressable rounded-lg bg-brand px-3 py-2 text-[12px] font-medium text-white">Limpiar filtros</button> : undefined}
           />
         </Card>
       ) : (
