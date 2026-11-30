@@ -6,7 +6,9 @@
 #   scripts/install.sh                     # from a clone of the repository
 #   curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash
 #
-# Run without a clone, it clones the repository first. It never installs
+# Run without a clone, it clones the repository into /opt/services/budget
+# (override with BUDGET_INSTALL_DIR), creating the directory with sudo and
+# handing it to the current user when needed. It never installs
 # Docker, never touches the firewall and only edits the crontab if you say yes.
 # An existing .env is backed up and its secrets are kept, so re-running it on a
 # live install does not lock you out of the database.
@@ -19,6 +21,7 @@ set -euo pipefail
 # Overridable for forks: BUDGET_REPO_URL, BUDGET_REPO_BRANCH.
 REPO_URL="${BUDGET_REPO_URL:-https://github.com/abelsr/budget.git}"
 REPO_BRANCH="${BUDGET_REPO_BRANCH:-main}"
+INSTALL_DIR="${BUDGET_INSTALL_DIR:-/opt/services/budget}"
 MIN_COMPOSE="2.24.4"
 
 # ---------------------------------------------------------------- output ----
@@ -44,11 +47,11 @@ pick_input() {
   elif { : </dev/tty; } 2>/dev/null; then
     IN=/dev/tty
   else
-    die "No hay una terminal para preguntar. Ejecuta el script directamente: bash scripts/install.sh"
+    die "No terminal to ask questions on. Run the script directly: bash scripts/install.sh"
   fi
 }
 
-# ask VAR "Pregunta" [default]. Internal names start with __ so they never
+# ask VAR "Question" [default]. Internal names start with __ so they never
 # shadow the caller's variable (printf -v would write to our local instead).
 ask() {
   local __var=$1 __prompt=$2 __default=${3:-} __reply
@@ -58,51 +61,51 @@ ask() {
     printf '%s ' "${B}?${N} $__prompt"
   fi
   # EOF (Ctrl+D or a closed pipe) aborts instead of looping on validation.
-  IFS= read -r __reply <"$IN" || { printf '\n'; die "Se cerró la entrada antes de terminar; no cambié nada."; }
+  IFS= read -r __reply <"$IN" || { printf '\n'; die "Input closed before finishing; nothing was changed."; }
   [[ -t 0 || "$IN" == /dev/tty ]] || printf '\n'
   printf -v "$__var" '%s' "${__reply:-$__default}"
 }
 
-# ask_secret VAR "Pregunta" (not echoed)
+# ask_secret VAR "Question" (not echoed)
 ask_secret() {
   local __var=$1 __prompt=$2 __reply
   printf '%s ' "${B}?${N} $__prompt"
   if [[ "$IN" == /dev/tty || -t 0 ]]; then
-    IFS= read -rs __reply <"$IN" || { printf '\n'; die "Se cerró la entrada antes de terminar; no cambié nada."; }
+    IFS= read -rs __reply <"$IN" || { printf '\n'; die "Input closed before finishing; nothing was changed."; }
   else
-    IFS= read -r __reply <"$IN" || die "Se cerró la entrada antes de terminar; no cambié nada."
+    IFS= read -r __reply <"$IN" || die "Input closed before finishing; nothing was changed."
   fi
   printf '\n'
   printf -v "$__var" '%s' "$__reply"
 }
 
-# confirm "Pregunta" y|n  → exit status
+# confirm "Question" y|n  → exit status
 confirm() {
-  local prompt=$1 default=${2:-y} reply hint="[S/n]"
-  [[ "$default" == n ]] && hint="[s/N]"
+  local prompt=$1 default=${2:-y} reply hint="[Y/n]"
+  [[ "$default" == n ]] && hint="[y/N]"
   while true; do
     ask reply "$prompt $hint"
     reply="$(printf '%s' "${reply:-$default}" | tr '[:upper:]' '[:lower:]')"
     case "$reply" in
-      s|si|sí|y|yes) return 0 ;;
+      y|yes|s|si|sí) return 0 ;;
       n|no) return 1 ;;
-      *) warn "Responde s o n." ;;
+      *) warn "Answer y or n." ;;
     esac
   done
 }
 
-# choose VAR "Pregunta" default "opción 1" "opción 2" ...  → VAR = 1..n
+# choose VAR "Question" default "option 1" "option 2" ...  → VAR = 1..n
 choose() {
   local __var=$1 __prompt=$2 __default=$3; shift 3
   local __i=1 __pick
   say "${B}?${N} $__prompt"
   for option in "$@"; do say "  ${C}$__i)${N} $option"; __i=$((__i + 1)); done
   while true; do
-    ask __pick "Elige una opción" "$__default"
+    ask __pick "Choose an option" "$__default"
     if [[ "$__pick" =~ ^[0-9]+$ ]] && (( __pick >= 1 && __pick <= $# )); then
       printf -v "$__var" '%s' "$__pick"; return
     fi
-    warn "Escribe un número del 1 al $#."
+    warn "Type a number from 1 to $#."
   done
 }
 
@@ -156,7 +159,7 @@ lan_ip() {
   if [[ -z "$ip" ]] && command -v hostname >/dev/null 2>&1; then
     ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
   fi
-  printf '%s' "${ip:-<ip-del-servidor>}"
+  printf '%s' "${ip:-<server-ip>}"
 }
 
 # env_get FILE KEY → last uncommented value, quotes stripped
@@ -170,20 +173,40 @@ env_get() {
 
 # ------------------------------------------------------------------ steps ----
 check_prerequisites() {
-  title "1. Requisitos"
+  title "1. Requirements"
   command -v docker >/dev/null 2>&1 \
-    || die "Docker no está instalado. Instálalo con https://docs.docker.com/engine/install/ y vuelve a ejecutar este script."
+    || die "Docker is not installed. Install it from https://docs.docker.com/engine/install/ and run this script again."
   if ! docker info >/dev/null 2>&1; then
-    die "Docker no responde. ¿Está arrancado? Si es un problema de permisos, agrega tu usuario al grupo docker (sudo usermod -aG docker \$USER) y abre una sesión nueva."
+    die "Docker is not responding. Is it running? If it is a permissions problem, add your user to the docker group (sudo usermod -aG docker \$USER) and open a new session."
   fi
-  ok "Docker responde."
+  ok "Docker is responding."
 
   local compose_version
   compose_version="$(docker compose version --short 2>/dev/null || true)"
-  [[ -n "$compose_version" ]] || die "Falta el plugin docker compose (https://docs.docker.com/compose/install/)."
+  [[ -n "$compose_version" ]] || die "The docker compose plugin is missing (https://docs.docker.com/compose/install/)."
   version_ge "${compose_version#v}" "$MIN_COMPOSE" \
-    || die "Docker Compose $compose_version es muy antiguo; se necesita $MIN_COMPOSE o superior."
+    || die "Docker Compose $compose_version is too old; $MIN_COMPOSE or newer is required."
   ok "Docker Compose $compose_version."
+}
+
+# Makes sure DIR exists and is writable by the current user. System paths such
+# as /opt/services usually belong to root: create DIR with sudo and hand it to
+# the current user, so the project, .env and backups are not owned by root.
+prepare_dir() {
+  local dir=$1 parent
+  parent="$(dirname "$dir")"
+  while [[ ! -d "$parent" ]]; do parent="$(dirname "$parent")"; done
+  if [[ -d "$dir" && -w "$dir" ]] || { [[ ! -e "$dir" ]] && [[ -w "$parent" ]]; }; then
+    mkdir -p "$dir"
+    return
+  fi
+  command -v sudo >/dev/null 2>&1 \
+    || die "No permission to write $dir and sudo is not available. Run as root or choose another directory."
+  confirm "$dir needs administrator permissions. Create it with sudo and give it to $(id -un)?" y \
+    || die "Choose a directory you can write to, e.g. $HOME/budget."
+  sudo mkdir -p "$dir"
+  sudo chown "$(id -u):$(id -g)" "$dir"
+  ok "Created $dir (owner: $(id -un))."
 }
 
 locate_project() {
@@ -194,21 +217,25 @@ locate_project() {
   elif [[ -f docker-compose.yml && -f scripts/preflight.sh ]]; then
     PROJECT_ROOT="$(pwd)"
   else
-    title "Descargar budget"
-    command -v git >/dev/null 2>&1 || die "Se necesita git para descargar el proyecto."
+    title "Download budget"
+    command -v git >/dev/null 2>&1 || die "git is required to download the project."
     local target
-    ask target "¿Dónde lo instalo?" "$HOME/budget"
+    ask target "Where should budget be installed?" "$INSTALL_DIR"
     target="${target/#\~/$HOME}"
+    [[ "$target" == /* ]] || target="$PWD/$target"
     if [[ -d "$target/.git" ]]; then
-      info "Ya existe una copia en $target; la uso."
+      info "There is already a copy in $target; using it."
     else
-      [[ ! -e "$target" ]] || die "$target ya existe y no es una copia de budget. Elige otra carpeta."
+      if [[ -e "$target" && -n "$(ls -A "$target" 2>/dev/null)" ]]; then
+        die "$target already exists and is not a copy of budget. Choose another directory."
+      fi
+      prepare_dir "$target"
       git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$target"
     fi
     PROJECT_ROOT="$(cd "$target" && pwd)"
   fi
   cd "$PROJECT_ROOT"
-  ok "Proyecto en $PROJECT_ROOT"
+  ok "Project in $PROJECT_ROOT"
 }
 
 # Loads secrets from an existing .env (kept on reconfigure) and decides
@@ -217,15 +244,15 @@ handle_existing_env() {
   RECONFIGURE=1
   OLD_JWT=""; OLD_PG=""; OLD_MINIO_USER=""; OLD_MINIO_PASS=""; OLD_OPENROUTER=""
   if [[ -f .env ]]; then
-    title "Ya hay una configuración"
+    title "Existing configuration"
     local action=""
-    choose action "Encontré un archivo .env. ¿Qué hago?" 1 \
-      "Reconfigurar (guardo una copia y conservo las contraseñas actuales)" \
-      "Usarlo tal cual y solo arrancar" \
-      "Salir sin cambiar nada"
+    choose action "Found a .env file. What should I do?" 1 \
+      "Reconfigure (back it up and keep the current passwords)" \
+      "Use it as is and just start" \
+      "Exit without changing anything"
     case "$action" in
       2) RECONFIGURE=0 ;;
-      3) say "Sin cambios."; exit 0 ;;
+      3) say "Nothing changed."; exit 0 ;;
     esac
     OLD_JWT="$(env_get .env JWT_SECRET)"
     OLD_PG="$(env_get .env POSTGRES_PASSWORD)"
@@ -236,38 +263,38 @@ handle_existing_env() {
 }
 
 ask_mode() {
-  title "2. ¿Cómo vas a usarlo?"
-  choose MODE "Elige el tipo de instalación" 1 \
-    "Con dominio y HTTPS: Traefik + Let's Encrypt, solo el puerto 443" \
-    "Red local sin dominio: HTTP en un solo puerto, solo para tu casa" \
-    "Detrás de mi propio proxy (Caddy, nginx...): publico en 127.0.0.1"
+  title "2. How will you use it?"
+  choose MODE "Choose the installation type" 1 \
+    "Domain with HTTPS: Traefik + Let's Encrypt, only port 443" \
+    "Local network, no domain: HTTP on a single port, for your home only" \
+    "Behind my own proxy (Caddy, nginx...): publish on 127.0.0.1"
 
   case "$MODE" in
     1)
       while true; do
-        ask DOMAIN "Dominio (ya debe apuntar a este servidor)" "$(env_get .env DOMAIN)"
+        ask DOMAIN "Domain (it must already point to this server)" "$(env_get .env DOMAIN)"
         DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"
         [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]] && break
-        warn "Escribe solo el dominio, por ejemplo budget.midominio.com."
+        warn "Type only the domain, for example budget.example.com."
       done
       while true; do
-        ask ACME_EMAIL "Correo para Let's Encrypt (avisos del certificado)" "$(env_get .env ACME_EMAIL)"
+        ask ACME_EMAIL "E-mail for Let's Encrypt (certificate notices)" "$(env_get .env ACME_EMAIL)"
         [[ "$ACME_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] && break
-        warn "Ese correo no parece válido."
+        warn "That e-mail does not look valid."
       done
       PORT=443
       if port_taken 443; then
-        warn "El puerto 443 ya está en uso en este equipo. Libéralo (¿otro proxy?) antes de arrancar."
+        warn "Port 443 is already in use on this machine. Free it (another proxy?) before starting."
       fi
       URL="https://$DOMAIN"
       ;;
     2)
       while true; do
-        ask PORT "Puerto para la app" "$(env_get .env LAN_PUBLISH | sed 's/.*://' | grep . || echo 80)"
+        ask PORT "Port for the app" "$(env_get .env LAN_PUBLISH | sed 's/.*://' | grep . || echo 80)"
         if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
-          warn "Escribe un número de puerto (1-65535)."
+          warn "Type a port number (1-65535)."
         elif port_taken "$PORT"; then
-          warn "El puerto $PORT ya está en uso. Elige otro (por ejemplo 8080)."
+          warn "Port $PORT is already in use. Choose another one (for example 8080)."
         else
           break
         fi
@@ -275,27 +302,27 @@ ask_mode() {
       local ip
       ip="$(lan_ip)"
       URL="http://$ip"; [[ "$PORT" == 80 ]] || URL="$URL:$PORT"
-      warn "Sin HTTPS: úsalo solo en tu red y no abras este puerto a internet en tu router."
+      warn "No HTTPS: use it only on your network and do not forward this port to the internet on your router."
       ;;
     3)
       while true; do
-        ask DOMAIN "Dominio público con el que tu proxy sirve la app" "$(env_get .env DOMAIN)"
+        ask DOMAIN "Public domain your proxy serves the app on" "$(env_get .env DOMAIN)"
         DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
         [[ -n "$DOMAIN" ]] && break
       done
-      ask PORT "Puerto local al que apuntará tu proxy" "8081"
+      ask PORT "Local port your proxy will point to" "8081"
       URL="https://$DOMAIN"
       ;;
   esac
 }
 
 ask_options() {
-  title "3. Opciones"
+  title "3. Options"
   if [[ -n "$OLD_OPENROUTER" ]]; then
     OPENROUTER="$OLD_OPENROUTER"
-    ok "Conservo tu API key de OpenRouter."
-  elif confirm "¿Activar el escáner de tickets con IA? Necesita una API key de OpenRouter (https://openrouter.ai/keys)" n; then
-    ask_secret OPENROUTER "API key de OpenRouter (no se muestra):"
+    ok "Keeping your OpenRouter API key."
+  elif confirm "Enable the AI receipt scanner? It needs an OpenRouter API key (https://openrouter.ai/keys)" n; then
+    ask_secret OPENROUTER "OpenRouter API key (hidden):"
   else
     OPENROUTER=""
   fi
@@ -307,15 +334,15 @@ ask_options() {
     project="$(basename "$PROJECT_ROOT" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
     volume="${project}_pgdata"
     if docker volume inspect "$volume" >/dev/null 2>&1; then
-      warn "Ya existe una base de datos ($volume). Postgres conserva la contraseña con la que se creó."
-      ask PG "Contraseña actual de Postgres (las versiones anteriores a v1 usaban 'budget')" "budget"
+      warn "A database already exists ($volume). Postgres keeps the password it was created with."
+      ask PG "Current Postgres password (versions before v1 used 'budget')" "budget"
     else
       PG="$(random_hex 16)"
     fi
   fi
   MINIO_USER="${OLD_MINIO_USER:-budget}"
   MINIO_PASS="${OLD_MINIO_PASS:-$(random_hex 16)}"
-  if [[ -n "$OLD_JWT" ]]; then ok "Conservo las contraseñas y claves actuales."; else ok "Generé claves y contraseñas aleatorias."; fi
+  if [[ -n "$OLD_JWT" ]]; then ok "Keeping the current passwords and keys."; else ok "Generated random keys and passwords."; fi
 }
 
 write_env() {
@@ -332,7 +359,7 @@ write_env() {
   grep -Ev "^[[:space:]]*($managed)=" .env.example >"$tmp"
   {
     printf '\n# ---------------------------------------------------------------------------\n'
-    printf '# Generado por scripts/install.sh el %s\n' "$(date '+%Y-%m-%d %H:%M')"
+    printf '# Generated by scripts/install.sh on %s\n' "$(date '+%Y-%m-%d %H:%M')"
     printf '# ---------------------------------------------------------------------------\n'
     printf 'JWT_SECRET=%s\n' "$JWT"
     printf 'POSTGRES_PASSWORD=%s\n' "$PG"
@@ -360,35 +387,36 @@ write_env() {
   } >>"$tmp"
   mv "$tmp" .env
   chmod 600 .env
-  ok "Guardé la configuración en .env (solo legible por ti)${BACKUP:+; la anterior quedó en $BACKUP}."
+  ok "Saved the configuration to .env (readable only by you)${BACKUP:+; the previous one is in $BACKUP}."
 }
 
 summary() {
-  title "Resumen"
+  title "Summary"
   case "$MODE" in
-    1) say "  Modo:      dominio con HTTPS (Traefik, puerto 443)"; say "  Dirección: ${B}$URL${N}" ;;
-    2) say "  Modo:      red local (HTTP, puerto $PORT)"; say "  Dirección: ${B}$URL${N}" ;;
-    3) say "  Modo:      detrás de tu proxy → 127.0.0.1:$PORT"; say "  Dirección: ${B}$URL${N} (cuando tu proxy apunte a 127.0.0.1:$PORT)" ;;
+    1) say "  Mode:        domain with HTTPS (Traefik, port 443)"; say "  Address:     ${B}$URL${N}" ;;
+    2) say "  Mode:        local network (HTTP, port $PORT)"; say "  Address:     ${B}$URL${N}" ;;
+    3) say "  Mode:        behind your proxy → 127.0.0.1:$PORT"; say "  Address:     ${B}$URL${N} (once your proxy points to 127.0.0.1:$PORT)" ;;
   esac
-  say "  Escáner IA: $([[ -n "$OPENROUTER" ]] && echo activado || echo desactivado)"
+  say "  Directory:   $PROJECT_ROOT"
+  say "  AI scanner:  $([[ -n "$OPENROUTER" ]] && echo enabled || echo disabled)"
 }
 
 # Sets STARTED=1 when the stack is up. Not called from an `if`: bash disables
 # errexit inside functions used as a condition, so failures are checked here.
 start_stack() {
   STARTED=0
-  title "4. Revisión"
+  title "4. Checks"
   scripts/preflight.sh \
-    || die "La revisión encontró problemas. Corrige .env y vuelve a ejecutar el instalador."
+    || die "The checks found problems. Fix .env and run the installer again."
 
-  title "5. Arranque"
-  if ! confirm "¿Construyo y arranco budget ahora? (la primera vez tarda unos minutos)" y; then
-    say "Cuando quieras: cd $PROJECT_ROOT && docker compose up -d --build --wait"
+  title "5. Start"
+  if ! confirm "Build and start budget now? (the first time takes a few minutes)" y; then
+    say "Whenever you are ready: cd $PROJECT_ROOT && docker compose up -d --build --wait"
     return 0
   fi
   docker compose up -d --build --wait \
-    || die "No pude arrancar budget. Revisa el error de arriba y docker compose logs; luego vuelve a ejecutar el instalador."
-  ok "budget está corriendo."
+    || die "Could not start budget. Check the error above and docker compose logs, then run the installer again."
+  ok "budget is running."
   docker compose ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
   STARTED=1
 }
@@ -396,40 +424,40 @@ start_stack() {
 offer_backups() {
   command -v crontab >/dev/null 2>&1 || return 0
   if crontab -l 2>/dev/null | grep -q "$PROJECT_ROOT/scripts/backup.sh"; then
-    ok "Los backups nocturnos ya estaban programados."
+    ok "Nightly backups were already scheduled."
     return 0
   fi
   title "6. Backups"
-  if confirm "¿Programo un backup cada noche a las 03:00 y su verificación a las 03:30 (crontab)?" y; then
+  if confirm "Schedule a nightly backup at 03:00 and its verification at 03:30 (crontab)?" y; then
     mkdir -p "$PROJECT_ROOT/backups"
     {
       crontab -l 2>/dev/null || true
       printf '0 3 * * * %s/scripts/backup.sh >> %s/backups/backup.log 2>&1\n' "$PROJECT_ROOT" "$PROJECT_ROOT"
       printf '30 3 * * * %s/scripts/verify-restore.sh >> %s/backups/verify.log 2>&1\n' "$PROJECT_ROOT" "$PROJECT_ROOT"
     } | crontab -
-    ok "Backups programados en $PROJECT_ROOT/backups. Copia esa carpeta fuera del servidor de vez en cuando."
+    ok "Backups scheduled in $PROJECT_ROOT/backups. Copy that directory off the server regularly."
   else
-    say "Puedes programarlos después; los comandos están en docs/deploy.md."
+    say "You can schedule them later; the commands are in docs/deploy.md."
   fi
 }
 
 finish() {
-  title "Listo"
-  say "Abre ${B}$URL${N}, elige ${B}Crear cuenta${N} y crea tu hogar."
-  [[ "$MODE" == 1 ]] && say "${D}El primer certificado puede tardar un minuto. Si no llega: docker compose logs traefik${N}"
-  [[ "$MODE" == 3 ]] && say "${D}Configura tu proxy hacia 127.0.0.1:$PORT con HTTPS (ejemplos en docs/deploy.md).${N}"
+  title "Done"
+  say "Open ${B}$URL${N}, choose ${B}Crear cuenta${N} (create account) and set up your household."
+  [[ "$MODE" == 1 ]] && say "${D}The first certificate can take a minute. If it does not arrive: docker compose logs traefik${N}"
+  [[ "$MODE" == 3 ]] && say "${D}Point your proxy at 127.0.0.1:$PORT with HTTPS (examples in docs/deploy.md).${N}"
   say ""
-  say "Comandos útiles (desde $PROJECT_ROOT):"
-  say "  docker compose ps              estado"
-  say "  docker compose logs -f backend registros"
-  say "  scripts/install.sh             cambiar la configuración"
-  say "  git pull && docker compose up -d --build   actualizar"
+  say "Useful commands (from $PROJECT_ROOT):"
+  say "  docker compose ps                          status"
+  say "  docker compose logs -f backend             logs"
+  say "  scripts/install.sh                         change the configuration"
+  say "  git pull && docker compose up -d --build   update"
 }
 
 main() {
   pick_input
-  say "${B}budget${N} · instalador"
-  say "${D}Te haré unas preguntas, escribiré .env y arrancaré la app. Ctrl+C para salir.${N}"
+  say "${B}budget${N} · installer"
+  say "${D}I will ask a few questions, write .env and start the app. Ctrl+C to quit.${N}"
   check_prerequisites
   locate_project
   handle_existing_env
@@ -437,10 +465,10 @@ main() {
     ask_mode
     ask_options
     summary
-    confirm "¿Guardo esta configuración?" y || { say "Sin cambios."; exit 0; }
+    confirm "Save this configuration?" y || { say "Nothing changed."; exit 0; }
     write_env
   else
-    MODE=2; URL="(la dirección configurada en .env)"
+    MODE=2; URL="(the address configured in .env)"
     local origin
     origin="$(env_get .env CORS_ORIGINS | grep -oE 'https://[^"]+' | head -n 1 || true)"
     [[ -n "$origin" ]] && URL="$origin"

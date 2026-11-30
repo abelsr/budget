@@ -37,7 +37,10 @@ curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.
 scripts/install.sh
 ```
 
-Without a clone it asks where to clone the repository (default `~/budget`).
+Without a clone it asks where to clone the repository. The default is
+`/opt/services/budget`; when your user cannot write there, it offers to create
+the directory with `sudo` and hands it to you, so the project, `.env` and
+backups are not owned by root. Set `BUDGET_INSTALL_DIR` to change the default.
 Running it again on a live install backs up `.env` (`.env.bak.<date>`) and
 keeps the existing passwords, so the database stays reachable. It never
 installs Docker, touches the firewall, or edits the crontab without asking.
@@ -49,7 +52,9 @@ installer does.
 ## 1. Configure `.env`
 
 ```bash
-git clone https://github.com/abelsr/budget.git && cd budget
+sudo mkdir -p /opt/services/budget && sudo chown "$USER": /opt/services/budget
+git clone https://github.com/abelsr/budget.git /opt/services/budget
+cd /opt/services/budget
 cp .env.example .env
 ```
 
@@ -223,8 +228,8 @@ household. Invite the rest of the family from **Ajustes → Miembros del hogar**
 ```bash
 crontab -e
 # Nightly backup at 03:00, then verify the latest dump by restoring it into a scratch container.
-0 3 * * * /opt/budget/scripts/backup.sh >> /opt/budget/backups/backup.log 2>&1
-30 3 * * * /opt/budget/scripts/verify-restore.sh >> /opt/budget/backups/verify.log 2>&1
+0 3 * * * /opt/services/budget/scripts/backup.sh >> /opt/services/budget/backups/backup.log 2>&1
+30 3 * * * /opt/services/budget/scripts/verify-restore.sh >> /opt/services/budget/backups/verify.log 2>&1
 ```
 
 - Copy `backups/` off the server, for example with `rclone sync` or `restic` to

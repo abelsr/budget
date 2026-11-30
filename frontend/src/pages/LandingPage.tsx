@@ -408,7 +408,7 @@ function Privacy() {
                 <span className="size-2.5 rounded-full bg-white/15" />
                 <span className="size-2.5 rounded-full bg-white/15" />
                 <span className="size-2.5 rounded-full bg-white/15" />
-                <span className="ml-3 text-[12px] text-muted-foreground">~/budget</span>
+                <span className="ml-3 text-[12px] text-muted-foreground">/opt/services/budget</span>
               </div>
               <div className="space-y-2 p-5 font-mono text-[13px] leading-relaxed">
                 <p><span className="text-income">$</span> docker compose up -d</p>
@@ -441,7 +441,12 @@ type Snippet = { file: string; kind: "shell" | "env"; lines: string[] }
 const CLONE: Snippet = {
   file: "terminal",
   kind: "shell",
-  lines: ["git clone https://github.com/abelsr/budget.git", "cd budget && cp .env.example .env"],
+  lines: [
+    "sudo mkdir -p /opt/services/budget",
+    'sudo chown "$USER": /opt/services/budget',
+    "git clone https://github.com/abelsr/budget.git /opt/services/budget",
+    "cd /opt/services/budget && cp .env.example .env",
+  ],
 }
 const SECRETS: Snippet = {
   file: ".env",
