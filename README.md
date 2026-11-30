@@ -68,7 +68,7 @@ docker compose up -d --build
 The backend applies Alembic migrations on startup (`backend/entrypoint.sh`), so an
 empty database is ready to go on its own.
 
-**Deploying to a server?** Follow **[docs/deploy.md](docs/deploy.md)**. The bundled
+**Deploying to a server?** Run the interactive installer, `curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash` (or `scripts/install.sh` from a clone), or follow **[docs/deploy.md](docs/deploy.md)**. The bundled
 Traefik publishes a single port, either HTTPS with your domain
 (`docker-compose.traefik.yml`) or plain HTTP on a local network without a domain
 (`docker-compose.lan.yml`). The guide also covers secrets, backups, monitoring

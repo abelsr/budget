@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Target,
+  Terminal,
   Users,
   Zap,
 } from "lucide-react"
@@ -27,7 +28,7 @@ import { springAppear } from "@/lib/springs"
 /**
  * Landing pública de budget. Sin sesión, sin app shell.
  *
- * Estructura: hero (texto + vista previa del producto sobre luz ambiental) →
+ * Estructura: hero (texto, comando de instalación y vista previa del producto) →
  * características → cómo funciona → privacidad → despliegue → CTA → footer. Todo vive en
  * los tokens del tema; la única superficie con gradiente de marca es la
  * tarjeta del CTA, que reutiliza `.hero-card` de la app.
@@ -122,7 +123,7 @@ function Hero() {
   return (
     <section className="relative overflow-hidden">
       <div className="ambient-glow" aria-hidden="true" />
-      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pt-16 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-10 lg:pt-24 lg:pb-28">
+      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-4 pt-16 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-10 lg:pt-24 lg:pb-28">
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
           <motion.p
             initial={{ opacity: 0, y: 12 }}
@@ -175,11 +176,49 @@ function Hero() {
             </a>
           </motion.div>
 
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springAppear, delay: 0.3 }}
+            className="mt-8 w-full max-w-xl"
+          >
+            <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px] font-medium text-muted-foreground lg:justify-start">
+              <span className="inline-flex items-center gap-1.5">
+                <Terminal size={14} className="text-primary" />
+                {t.hero.install}
+              </span>
+              <a
+                href="#desplegar"
+                className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
+              >
+                {t.hero.installManual}
+                <ArrowRight size={13} />
+              </a>
+            </p>
+            <div className="dark mt-2.5 flex items-center gap-2 rounded-xl border border-white/10 bg-[#0b0b0d] py-1.5 pr-1.5 pl-4 text-left text-foreground shadow-[0_12px_32px_-16px_rgba(0,0,0,0.6)]">
+              <code className="min-w-0 flex-1 py-1.5 font-mono text-[12.5px] leading-relaxed">
+                <span className="text-income select-none">$ </span>
+                {/* Line breaks only after "/" so the URL wraps at readable points. */}
+                {INSTALL_COMMAND.split("/").map((part, i, parts) => (
+                  <span key={i}>
+                    {part}
+                    {i < parts.length - 1 && (
+                      <>
+                        /<wbr />
+                      </>
+                    )}
+                  </span>
+                ))}
+              </code>
+              <CopyButton text={INSTALL_COMMAND} label={t.deploy.copy} doneLabel={t.deploy.copied} />
+            </div>
+          </motion.div>
+
           <motion.ul
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ ...springAppear, delay: 0.32 }}
-            className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:justify-start"
+            transition={{ ...springAppear, delay: 0.38 }}
+            className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:justify-start"
           >
             {t.hero.trust.map((item) => (
               <li key={item} className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
@@ -387,6 +426,8 @@ function Privacy() {
 }
 
 const DEPLOY_GUIDE_URL = "https://github.com/abelsr/budget/blob/main/docs/deploy.md"
+const INSTALL_COMMAND =
+  "curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash"
 
 /**
  * Comandos de cada paso del despliegue. Son iguales en ES y EN (código), así
@@ -476,7 +517,7 @@ function CopyButton({ text, label, doneLabel }: { text: string; label: string; d
     <button
       type="button"
       onClick={onCopy}
-      className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+      className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
     >
       {copied ? <Check size={13} className="text-income" /> : <Copy size={13} />}
       <span aria-live="polite">{copied ? doneLabel : label}</span>
@@ -557,7 +598,7 @@ function Deploy() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
           transition={springAppear}
-          className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
+          className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
         >
           <div role="tablist" aria-orientation="vertical" aria-label={t.deploy.kicker} className="flex flex-col gap-2">
             {t.deploy.steps[mode].map((step, i) => {

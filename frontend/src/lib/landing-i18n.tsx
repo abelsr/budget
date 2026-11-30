@@ -34,6 +34,8 @@ export const es = {
       "Registra gastos e ingresos en segundos, escanea tus tickets con IA y entiende hacia dónde va tu dinero cada mes. Todo en tu propio servidor.",
     ctaPrimary: "Empezar gratis",
     ctaSecondary: "Ver cómo funciona",
+    install: "Instálalo en tu servidor con un comando",
+    installManual: "o paso a paso",
     trust: ["Sin cuentas por miembro", "Tus datos, en tu casa", "Multi-dispositivo"],
   },
   features: {
@@ -191,6 +193,8 @@ export const en: Dict = {
       "Log expenses and income in seconds, scan your receipts with AI and understand where your money goes each month. All on your own server.",
     ctaPrimary: "Get started free",
     ctaSecondary: "See how it works",
+    install: "Install it on your server with one command",
+    installManual: "or step by step",
     trust: ["One account per member", "Your data, at home", "Multi-device"],
   },
   features: {
