@@ -96,7 +96,7 @@ function AccountSection({ title, accounts, onEdit, empty }: { title: string; acc
                   <button
                     key={a.id}
                     onClick={() => onEdit(a)}
-                    className="pressable flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 text-left shadow-sm"
+                    className="pressable flex flex-col gap-5 rounded-[1.25rem] border border-border bg-card p-5 text-left shadow-sm"
                   >
                     <div className="flex items-start gap-3">
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">

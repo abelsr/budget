@@ -213,7 +213,7 @@ function CategoryForm({
                 <motion.span
                   layoutId="category-type"
                   transition={springIndicator}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                  className="absolute inset-0 rounded-lg segment-thumb"
                 />
               )}
               <span

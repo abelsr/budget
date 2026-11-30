@@ -6,7 +6,7 @@ import { BudgetFormSheet } from "@/components/BudgetFormSheet"
 import { CategoryIcon } from "@/components/CategoryIcon"
 import { MonthPicker } from "@/components/ui/month-picker"
 import { Card, EmptyState, IconButton, PageHeader } from "@/components/ui/surface"
-import { formatMoney } from "@/lib/format"
+import { capitalize, formatMoney } from "@/lib/format"
 import { useBudgets, useBudgetsStatus, useCategories } from "@/lib/queries"
 import type { Budget, BudgetStatus, Category } from "@/lib/types"
 
@@ -17,7 +17,7 @@ export function BudgetsPage() {
   const { data: budgets = [] } = useBudgets()
   const { data: categories = [] } = useCategories()
   const { data: statuses = [], isLoading } = useBudgetsStatus(month)
-  const monthName = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(new Date(`${month}-01T12:00:00`))
+  const monthName = capitalize(new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(new Date(`${month}-01T12:00:00`)))
 
   function edit(budget?: Budget) { setEditing(budget); setFormOpen(true) }
   function effectiveBudget(categoryId: string) {
@@ -25,10 +25,18 @@ export function BudgetsPage() {
       ?? budgets.find((budget) => budget.categoryId === categoryId && budget.month === null)
   }
 
+  const totalSpent = statuses.reduce((sum, status) => sum + status.spent, 0)
+  const totalAvailable = statuses.reduce((sum, status) => sum + status.available, 0)
   return <div className="flex max-w-3xl flex-col gap-5">
     <PageHeader title="Presupuestos" eyebrow="Planifica por categoría, mes a mes." action={<IconButton label="Crear presupuesto" variant="primary" onClick={() => edit()}><Plus size={20} strokeWidth={2.5} /></IconButton>} />
     <Card className="p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3"><div><h2 className="capitalize text-[16px] font-semibold">{monthName}</h2><p className="mt-0.5 text-[12px] text-muted-foreground">Elige un mes para consultar o ajustar sus límites.</p></div><MonthPicker value={month} onChange={setMonth} label="Mes de presupuestos" /></div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-muted-foreground">Gastado en {monthName.toLowerCase()}</p>
+          {statuses.length > 0 ? <p className="tnum mt-1 text-[26px] leading-none font-semibold tracking-tight">{formatMoney(totalSpent)} <span className="text-[14px] font-medium text-muted-foreground">de {formatMoney(totalAvailable)}</span></p> : <p className="mt-1 text-[13px] text-muted-foreground">Elige un mes para consultar o ajustar sus límites.</p>}
+        </div>
+        <MonthPicker value={month} onChange={setMonth} label="Mes de presupuestos" />
+      </div>
       {isLoading ? <p className="py-12 text-center text-[13px] text-muted-foreground">Cargando presupuestos...</p> : statuses.length === 0 ? <EmptyState icon={<WalletCards size={26} />} title="Sin presupuestos para este mes" hint="Crea un límite por categoría para ver cuánto puedes gastar." action={<button onClick={() => edit()} className="pressable rounded-full bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground">Crear presupuesto</button>} /> : <ul className="mt-5 divide-y divide-border">{statuses.map((status) => <BudgetRow key={status.categoryId} status={status} category={categories.find((category) => category.id === status.categoryId)} onEdit={() => edit(effectiveBudget(status.categoryId))} />)}</ul>}
     </Card>
     <p className="px-2 text-[12px] leading-relaxed text-muted-foreground">Los límites predeterminados se aplican cuando no existe uno para el mes elegido. El sobrante solo se arrastra cuando activas esa opción.</p>

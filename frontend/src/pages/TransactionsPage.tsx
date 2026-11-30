@@ -158,8 +158,8 @@ export function TransactionsPage() {
 
         <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Periodo">
           <CalendarDays size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-          {quickPeriods.map((period) => <button key={period.id} type="button" onClick={() => setPeriod(activePeriod === period.id ? null : period)} aria-pressed={activePeriod === period.id} className={`pressable h-8 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors ${activePeriod === period.id ? "border-primary bg-primary-soft text-primary" : "border-border bg-background text-muted-foreground hover:bg-secondary"}`}>{period.label}</button>)}
-          <button type="button" onClick={() => setAdvancedFiltersOpen((open) => !open)} aria-expanded={advancedFiltersOpen} aria-controls="advanced-transaction-filters" className={`pressable flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-medium transition-colors ${advancedFiltersOpen ? "border-primary bg-primary-soft text-primary" : "border-border bg-background text-muted-foreground hover:bg-secondary"}`}><SlidersHorizontal size={14} aria-hidden="true" />Más filtros</button>
+          {quickPeriods.map((period) => <button key={period.id} type="button" onClick={() => setPeriod(activePeriod === period.id ? null : period)} aria-pressed={activePeriod === period.id} className={`pressable h-8 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors ${activePeriod === period.id ? "border-primary bg-primary-soft text-primary" : "border-border bg-secondary text-muted-foreground hover:text-foreground"}`}>{period.label}</button>)}
+          <button type="button" onClick={() => setAdvancedFiltersOpen((open) => !open)} aria-expanded={advancedFiltersOpen} aria-controls="advanced-transaction-filters" className={`pressable flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-medium transition-colors ${advancedFiltersOpen ? "border-primary bg-primary-soft text-primary" : "border-border bg-secondary text-muted-foreground hover:text-foreground"}`}><SlidersHorizontal size={14} aria-hidden="true" />Más filtros</button>
         </div>
 
         {hasFilters && <ActiveFilterChips filters={filters} categories={categories} accounts={accounts} members={members} activePeriod={activePeriod} onRemove={(name) => {
@@ -194,9 +194,9 @@ export function TransactionsPage() {
       ) : (
         <Card>
           {/* Cabecera de columnas, solo escritorio.
-              `rounded-t-3xl` empareja con la esquina del Card; sin esto y sin
+              `rounded-t-[1.25rem]` empareja con la esquina del Card; sin esto y sin
               `overflow-hidden`, el fondo se sale por arriba. */}
-          <div className="hidden items-center gap-4 rounded-t-3xl border-b border-border px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[minmax(0,1fr)_10rem_auto]">
+          <div className="hidden items-center gap-4 rounded-t-[1.25rem] border-b border-border px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[minmax(0,1fr)_10rem_auto]">
             <span>Movimiento</span>
             <span className="text-right">Cuenta</span>
             <span className="text-right">Importe</span>
@@ -210,11 +210,11 @@ export function TransactionsPage() {
               <section key={date}>
                 {/* Cabecera de día: se queda pegada mientras se recorre el día.
                     En móvil el primer día es el primer hijo visible del Card,
-                    así que necesita `rounded-t-3xl` para no salirse por arriba
+                    así que necesita `rounded-t-[1.25rem]` para no salirse por arriba
                     (no usamos `overflow-hidden` porque rompería `position: sticky`). */}
                 <div
                   className={`sticky top-0 z-10 flex items-baseline justify-between border-y border-border bg-secondary/60 px-4 py-1.5 backdrop-blur-sm ${
-                    dayIdx === 0 ? "rounded-t-3xl md:rounded-t-none" : ""
+                    dayIdx === 0 ? "rounded-t-[1.25rem] md:rounded-t-none" : ""
                   }`}
                 >
                   <h2 className="text-[12px] font-semibold tracking-wide text-muted-foreground">
@@ -264,11 +264,11 @@ export function TransactionsPage() {
 }
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) {
-  return <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-medium text-muted-foreground">{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-full rounded-lg border border-input bg-background px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30"><option value="">Todas</option>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+  return <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-medium text-muted-foreground">{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-full rounded-lg border border-input bg-secondary px-2 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring/30"><option value="">Todas</option>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
 }
 
 function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-medium text-muted-foreground">{label}</span><input type="date" value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-full rounded-lg border border-input bg-background px-2 text-[12px] outline-none focus:ring-2 focus:ring-ring/30" /></label>
+  return <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-medium text-muted-foreground">{label}</span><input type="date" value={value} onChange={(event) => onChange(event.target.value)} className="h-9 w-full rounded-lg border border-input bg-secondary px-2 text-[12px] outline-none focus:ring-2 focus:ring-ring/30" /></label>
 }
 
 type QuickPeriod = { id: "month" | "30d"; label: string; from: string; to: string }

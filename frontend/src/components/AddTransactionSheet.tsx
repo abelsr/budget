@@ -226,7 +226,7 @@ function AddTransactionForm({ onDone, initialType = "expense" }: { onDone: () =>
                 <motion.span
                   layoutId="tx-type"
                   transition={springIndicator}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                  className="absolute inset-0 rounded-lg segment-thumb"
                 />
               )}
               <span

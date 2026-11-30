@@ -89,7 +89,7 @@ export function DashboardPage() {
     <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-3 lg:gap-4">
       <motion.header variants={item} className="px-1">
         <p className="text-[13px] font-medium text-muted-foreground">{monthLabel()}</p>
-        <h1 className="mt-0.5 text-[24px] font-semibold tracking-tight lg:text-[22px]">Hola, {firstName(session?.name) || "de nuevo"}</h1>
+        <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.02em]">Hola, {firstName(session?.name) || "de nuevo"}</h1>
       </motion.header>
 
       <div className="grid gap-3 lg:grid-cols-12 lg:gap-4">

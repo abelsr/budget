@@ -25,7 +25,7 @@ import { useAuth } from "@/lib/auth"
 import { useHousehold, useMembers } from "@/lib/queries"
 import { useTheme, type Theme } from "@/lib/theme"
 import { springAppear, springIndicator } from "@/lib/springs"
-import { SectionTitle } from "@/components/ui/surface"
+import { PageHeader, SectionTitle } from "@/components/ui/surface"
 
 /** Nombre largo de las monedas que ya soporta el hogar; si no, se usa el código. */
 const currencyNames: Record<string, string> = {
@@ -62,9 +62,7 @@ export function SettingsPage() {
       transition={springAppear}
       className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-4"
     >
-      <header className="flex min-h-11 items-center justify-center px-1">
-        <h1 className="text-xl font-bold tracking-tight sm:text-[28px]">Ajustes</h1>
-      </header>
+      <PageHeader title="Ajustes" />
 
       <Section>
         <div className="flex items-center gap-3 px-4 py-3.5">
@@ -127,7 +125,7 @@ function Section({
   return (
     <section>
       {title && <SectionTitle>{title}</SectionTitle>}
-      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm">
         {children}
       </div>
     </section>
@@ -216,7 +214,7 @@ function ThemeRow({
                 <motion.span
                   layoutId="theme-segment"
                   transition={springIndicator}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                  className="absolute inset-0 rounded-lg segment-thumb"
                 />
               )}
               <Icon size={14} className={`relative ${active ? "text-foreground" : "text-muted-foreground"}`} />

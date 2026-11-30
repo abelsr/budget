@@ -9,7 +9,7 @@ import { ChevronLeft } from "lucide-react"
  */
 
 /** Superficie de contenido: radio, hairline y la única elevación de tarjeta. */
-export const CARD = "rounded-3xl border border-border bg-card shadow-sm"
+export const CARD = "rounded-[1.25rem] border border-border bg-card shadow-xs"
 
 /** Área táctil de 44px sin agrandar el control (§9). */
 export const TAP_TARGET =
@@ -26,7 +26,7 @@ export function Card({
 }
 
 /**
- * Encabezado de pantalla: eyebrow opcional, título de 34px y una sola acción.
+ * Encabezado de pantalla: eyebrow opcional, título de 26px y una sola acción.
  * `back` lo convierte en pantalla de segundo nivel.
  */
 export function PageHeader({
@@ -66,7 +66,7 @@ export function PageHeader({
         {eyebrow && (
           <p className="text-[13px] font-medium text-muted-foreground">{eyebrow}</p>
         )}
-        <h1 className="truncate text-[34px] leading-tight font-bold tracking-[-0.02em]">
+        <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
           {title}
         </h1>
       </div>
