@@ -59,9 +59,10 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col px-4 py-6">
+    <div className="relative flex min-h-dvh flex-col px-4 py-6">
+      <div className="ambient-glow" aria-hidden="true" />
       {/* Progreso + salir */}
-      <header className="mx-auto flex w-full max-w-md items-center gap-3">
+      <header className="relative mx-auto flex w-full max-w-md items-center gap-3">
         <div className="flex flex-1 items-center gap-1.5">
           {STEPS.map((label, i) => (
             <span
@@ -90,7 +91,7 @@ export function OnboardingPage() {
       </header>
 
       {/* Paso actual */}
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.div
             key={step}
@@ -113,7 +114,7 @@ export function OnboardingPage() {
       </div>
 
       {/* Navegación */}
-      <footer className="mx-auto flex w-full max-w-md items-center gap-3">
+      <footer className="relative mx-auto flex w-full max-w-md items-center gap-3">
         {step > 0 && (
           <Button
             variant="secondary"
@@ -160,11 +161,11 @@ function StepHeader({
 }) {
   return (
     <div className="mb-6 flex flex-col items-center gap-3 text-center">
-      <span className="surface-brand flex size-16 items-center justify-center rounded-[22px] shadow-lg">
+      <span className="hero-card flex size-16 items-center justify-center rounded-[22px] [&>svg]:relative">
         {icon}
       </span>
       <div>
-        <h1 className="text-[26px] leading-tight font-bold tracking-tight">
+        <h1 className="text-gradient text-[30px] leading-tight font-semibold tracking-[-0.035em]">
           {title}
         </h1>
         <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">
@@ -206,7 +207,7 @@ function WelcomeStep({ name }: { name: string }) {
         {bullets.map((b) => (
           <li
             key={b.title}
-            className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm"
+            className="flex items-start gap-3 card-sheen rounded-[1.25rem] border border-border bg-card/80 p-4 backdrop-blur-sm"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
               {b.icon}
@@ -280,7 +281,7 @@ function AccountsStep() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={springAppear}
-              className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm"
+              className="flex items-center gap-3 card-sheen rounded-[1.25rem] border border-border bg-card/80 p-3.5 backdrop-blur-sm"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
                 <Icon size={17} />
@@ -298,7 +299,7 @@ function AccountsStep() {
       </ul>
 
       {adding ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="flex flex-col gap-3 card-sheen rounded-[1.25rem] border border-border bg-card/80 p-4 backdrop-blur-sm">
           <input
             autoFocus
             value={name}
@@ -403,7 +404,7 @@ function DoneStep({
         {items.map((item) => (
           <li
             key={item}
-            className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm"
+            className="flex items-center gap-3 card-sheen rounded-[1.25rem] border border-border bg-card/80 p-3.5 backdrop-blur-sm"
           >
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-income/15 text-income">
               <Check size={15} strokeWidth={2.6} />

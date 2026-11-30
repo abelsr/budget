@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { motion } from "motion/react"
 
 import { BrandMark } from "@/components/BrandMark"
+import { ProductPreview } from "@/components/ProductPreview"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -71,22 +72,41 @@ export function LoginPage() {
         : "Crear cuenta"
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4">
+    <div className="relative grid min-h-dvh lg:grid-cols-2">
+      {/* Panel de marca (escritorio): luz ambiental y vista previa del producto. */}
+      <aside className="relative hidden overflow-hidden border-r border-border/60 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div className="ambient-glow" aria-hidden="true" />
+        <Link to="/" className="relative w-fit"><BrandMark size={30} /></Link>
+        <div className="relative">
+          <h2 className="text-gradient max-w-md text-[40px] leading-[1.05] font-semibold tracking-[-0.04em]">
+            El dinero de tu hogar, <span className="text-gradient-brand">en un solo lugar</span>
+          </h2>
+          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted-foreground">
+            Registra en segundos, escanea tus tickets y entiende tu mes. En tu propio servidor.
+          </p>
+        </div>
+        <div className="relative origin-bottom-left scale-[0.92]">
+          <ProductPreview label="Vista previa de la pantalla de inicio" floating={false} />
+        </div>
+      </aside>
+
+      <div className="relative flex flex-col items-center justify-center px-4 py-12">
+        <div className="ambient-glow lg:hidden" aria-hidden="true" />
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={springAppear}
-        className="w-full max-w-sm"
+        className="relative w-full max-w-sm"
       >
         {/* Marca */}
-        <div className="mb-8 flex flex-col items-center gap-4">
-          <BrandMark size={56} showWordmark={false} />
-          <div className="text-center">
-            <h1 className="text-[30px] leading-none font-bold tracking-[-0.03em]">
-              budget
+        <div className="mb-8 flex flex-col items-center gap-4 lg:items-start">
+          <span className="lg:hidden"><BrandMark size={52} showWordmark={false} /></span>
+          <div className="text-center lg:text-left">
+            <h1 className="text-gradient text-[30px] leading-none font-semibold tracking-[-0.035em]">
+              {isJoin ? "Únete a tu hogar" : mode === "login" ? "Bienvenido de vuelta" : "Crea tu hogar"}
             </h1>
-            <p className="mt-2 text-[15px] text-muted-foreground">
-              El dinero de tu hogar, en un solo lugar
+            <p className="mt-2.5 text-[15px] text-muted-foreground">
+              {isJoin ? "Crea tu cuenta para unirte con tu invitación." : mode === "login" ? "Entra para ver cómo va tu mes." : "Una cuenta por persona; los demás se unen con un enlace."}
             </p>
           </div>
         </div>
@@ -94,7 +114,7 @@ export function LoginPage() {
         {/* Formulario */}
         <form
           onSubmit={onSubmit}
-          className={`${CARD} flex flex-col gap-4 p-6`}
+          className={`${CARD} flex flex-col gap-4 p-6 backdrop-blur-sm`}
         >
           {/* Segmented control estilo iOS (oculto en modo invitación) */}
           {!isJoin ? (
@@ -113,7 +133,7 @@ export function LoginPage() {
                     <motion.span
                       layoutId="auth-mode"
                       transition={springIndicator}
-                      className="absolute inset-0 rounded-lg bg-card shadow-sm"
+                      className="segment-thumb absolute inset-0 rounded-lg"
                     />
                   )}
                   <span
@@ -146,7 +166,7 @@ export function LoginPage() {
                 placeholder="Tu nombre"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-11 rounded-xl"
+                className="h-12 rounded-xl border-transparent bg-secondary px-3.5 dark:bg-secondary"
                 required
               />
             </div>
@@ -162,7 +182,7 @@ export function LoginPage() {
               placeholder="tú@familia.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 rounded-xl"
+              className="h-12 rounded-xl border-transparent bg-secondary px-3.5 dark:bg-secondary"
               required
             />
           </div>
@@ -181,7 +201,7 @@ export function LoginPage() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-11 rounded-xl"
+              className="h-12 rounded-xl border-transparent bg-secondary px-3.5 dark:bg-secondary"
               minLength={mode === "login" && !isJoin ? undefined : 8}
               required
             />
@@ -197,7 +217,7 @@ export function LoginPage() {
                 placeholder="Casa de los Pérez"
                 value={householdName}
                 onChange={(e) => setHouseholdName(e.target.value)}
-                className="h-11 rounded-xl"
+                className="h-12 rounded-xl border-transparent bg-secondary px-3.5 dark:bg-secondary"
                 required
               />
             </div>
@@ -233,6 +253,7 @@ export function LoginPage() {
           </Link>
         </p>
       </motion.div>
+      </div>
     </div>
   )
 }

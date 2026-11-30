@@ -9,7 +9,7 @@ import { ChevronLeft } from "lucide-react"
  */
 
 /** Superficie de contenido: radio, hairline y la única elevación de tarjeta. */
-export const CARD = "rounded-[1.25rem] border border-border bg-card shadow-xs"
+export const CARD = "card-sheen rounded-[1.25rem] border border-border bg-card"
 
 /** Área táctil de 44px sin agrandar el control (§9). */
 export const TAP_TARGET =

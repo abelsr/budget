@@ -61,8 +61,17 @@
     --material-bar-border: rgba(11, 13, 18, 0.06); --chart-1: #2563eb; --chart-2: #ea580c; --chart-3: #0d9488;
     --chart-4: #b77c05; --chart-5: #db2777; --chart-6: #4d7c0f; --chart-7: #7c3aed; --chart-8: #9a5b26;
     --chart-surface: #ffffff;
+    /* Premium surface sheen: a 1px top highlight that reads as a lit edge in dark mode. */
+    .card-sheen { box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent); }
+    /* Ambient backdrop for public screens: soft brand light from above plus a faded grid. */
+    .ambient-glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: radial-gradient(60% 45% at 50% -5%, var(--ambient-a) 0%, transparent 70%), radial-gradient(35% 30% at 85% 10%, var(--ambient-b) 0%, transparent 70%); }
+    .ambient-glow::before { position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 55% at 50% 0%, black 0%, transparent 75%); content: ""; }
+    /* Display headings: ink fading slightly toward the bottom. */
+    .text-gradient { background: linear-gradient(180deg, var(--foreground) 30%, color-mix(in srgb, var(--foreground) 62%, transparent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .text-gradient-brand { background: linear-gradient(100deg, var(--hero-glow) 0%, var(--primary) 55%, var(--hero-via) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
     /* Hero card: the brand blue rendered as a physical card. */
     --segment-thumb: #ffffff;
+    --ambient-a: color-mix(in srgb, #2563eb 14%, transparent); --ambient-b: color-mix(in srgb, #93c5fd 12%, transparent);
     --hero-from: #0f2a6b; --hero-via: #1d4ed8; --hero-to: #3b82f6; --hero-glow: #93c5fd;
 }
 
@@ -79,6 +88,7 @@
     --chart-1: #5b8def; --chart-2: #e06a33; --chart-3: #2aa79b; --chart-4: #b98b22; --chart-5: #de5a93;
     --chart-6: #74992f; --chart-7: #9b7bf0; --chart-8: #b4763b; --chart-surface: #141417;
     --segment-thumb: #3a3a41;
+    --ambient-a: color-mix(in srgb, #1e4fd6 38%, transparent); --ambient-b: color-mix(in srgb, #7fb0ff 16%, transparent);
     --hero-from: #0b1f52; --hero-via: #1e4fd6; --hero-to: #3d7bf5; --hero-glow: #7fb0ff;
 }
 
@@ -115,7 +125,7 @@
     .pressable { transition: transform 100ms ease-out; }
     .pressable:active { transform: scale(0.97); }
     .surface-brand { background: linear-gradient(135deg, var(--brand) 0%, var(--brand-strong) 100%); color: var(--primary-foreground); }
-    .dashboard-card { border: 1px solid var(--border); border-radius: 1.25rem; background: var(--card); box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent); }
+    .dashboard-card { border: 1px solid var(--border); border-radius: 1.25rem; background: var(--card); box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent); }
     .dashboard-balance { border-radius: var(--radius); box-shadow: 0 8px 18px color-mix(in srgb, var(--brand) 24%, transparent); }
     /* Hero balance card: deep-to-bright brand gradient with a soft corner glow, like a physical card. */
     .hero-card { position: relative; overflow: hidden; border-radius: calc(var(--radius) * 1.2); color: #ffffff; background: radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--hero-glow) 70%, transparent) 0%, transparent 55%), radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, #ffffff 10%, transparent) 0%, transparent 60%), linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 55%, var(--hero-to) 100%); box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--hero-via) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18); }

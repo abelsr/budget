@@ -16,16 +16,17 @@ import {
 import { motion } from "motion/react"
 
 import { BrandMark } from "@/components/BrandMark"
+import { ProductPreview } from "@/components/ProductPreview"
 import { useLandingI18n, type Lang } from "@/lib/landing-i18n"
 import { springAppear } from "@/lib/springs"
 
 /**
  * Landing pública de budget. Sin sesión, sin app shell.
  *
- * Estructura: hero de marca → características → cómo funciona →
- * privacidad/CTA (banda navy invertida) → footer. El hero es la única
- * superficie con gradiente de marca; la banda final la duplica en navy
- * profundo para cerrar con contraste.
+ * Estructura: hero (texto + vista previa del producto sobre luz ambiental) →
+ * características → cómo funciona → privacidad → CTA → footer. Todo vive en
+ * los tokens del tema; la única superficie con gradiente de marca es la
+ * tarjeta del CTA, que reutiliza `.hero-card` de la app.
  */
 
 const NAV_ANCHORS = [
@@ -53,14 +54,14 @@ function LangToggle() {
           onClick={() => setLang(value)}
           aria-pressed={lang === value}
           className={`relative rounded-full px-3 py-1 text-[13px] font-semibold transition-colors ${
-            lang === value ? "text-primary-foreground" : "text-muted-foreground"
+            lang === value ? "text-foreground" : "text-muted-foreground"
           }`}
         >
           {lang === value && (
             <motion.span
               layoutId="lang-pill"
               transition={springAppear}
-              className="absolute inset-0 rounded-full bg-primary"
+              className="segment-thumb absolute inset-0 rounded-full"
             />
           )}
           <span className="relative">{label}</span>
@@ -73,7 +74,7 @@ function LangToggle() {
 function Nav() {
   const { t } = useLandingI18n()
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/72 backdrop-blur-xl supports-[backdrop-filter]:bg-background/72">
+    <header className="sticky top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <BrandMark size={28} />
 
@@ -87,12 +88,6 @@ function Nav() {
               {t.nav[key]}
             </a>
           ))}
-          <Link
-            to="/privacy"
-            className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Privacidad
-          </Link>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -105,7 +100,7 @@ function Nav() {
           </Link>
           <Link
             to="/login"
-            className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
+            className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
           >
             {t.nav.cta}
             <ArrowRight size={16} />
@@ -116,145 +111,81 @@ function Nav() {
   )
 }
 
-/** Motivo decorativo: barras como las del counter del isotipo. */
-function BarMotif({ className }: { className?: string }) {
-  const heights = [34, 58, 42, 78, 52, 96, 64]
-  return (
-    <div
-      aria-hidden
-      className={`flex items-end gap-1.5 ${className ?? ""}`}
-    >
-      {heights.map((h, i) => (
-        <motion.span
-          key={i}
-          initial={{ scaleY: 0 }}
-          animate={{ scaleY: 1 }}
-          transition={{ ...springAppear, delay: 0.35 + i * 0.06 }}
-          style={{ height: `${h}%` }}
-          className="w-2 origin-bottom rounded-full bg-white/25"
-        />
-      ))}
-    </div>
-  )
-}
-
-function BrowserFrame({ caption }: { caption: string }) {
-  return (
-    <motion.figure
-      initial={{ opacity: 0, y: 32 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...springAppear, delay: 0.25 }}
-      className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 shadow-2xl backdrop-blur-sm"
-    >
-      <div className="flex items-center gap-2 border-b border-white/15 px-4 py-3">
-        <span className="size-2.5 rounded-full bg-white/40" />
-        <span className="size-2.5 rounded-full bg-white/40" />
-        <span className="size-2.5 rounded-full bg-white/40" />
-        <span className="mx-auto hidden rounded-full bg-white/15 px-4 py-1 text-[12px] font-medium text-white/70 sm:block">
-          budget · finanzas del hogar
-        </span>
-      </div>
-      <img
-        src="/landing/pantallas.png"
-        alt={caption}
-        width={1536}
-        height={1024}
-        className="w-full object-cover"
-      />
-    </motion.figure>
-  )
-}
-
 function Hero() {
   const { t } = useLandingI18n()
   const [titleBefore, titleAfter] = t.hero.title.split(t.hero.titleAccent)
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-brand to-brand-strong text-white">
-      {/* Fondo decorativo: motivo de barras + tinte superior */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_80%_0%,rgba(255,255,255,0.14),transparent)]" />
-        <BarMotif className="absolute right-8 top-1/2 hidden h-40 w-14 -translate-y-1/2 opacity-40 lg:flex" />
-        <BarMotif className="absolute left-10 bottom-8 hidden h-24 w-9 opacity-25 xl:flex" />
-      </div>
-
-      <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center px-4 pt-16 pb-0 sm:px-6 lg:pt-24">
-        <motion.p
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={springAppear}
-          className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-[13px] font-medium text-white/90"
-        >
-          <span className="size-1.5 rounded-full bg-white" />
-          {t.hero.badge}
-        </motion.p>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...springAppear, delay: 0.08 }}
-          className="mt-6 max-w-3xl text-center text-[42px] leading-[1.05] font-bold tracking-[-0.03em] sm:text-[56px] lg:text-[68px]"
-        >
-          {titleBefore}
-          <span className="relative inline-block whitespace-nowrap">
-            <span className="relative">{t.hero.titleAccent}</span>
-            <span
-              aria-hidden
-              className="absolute inset-x-0 -bottom-1 h-[6px] rounded-full bg-white/25 sm:-bottom-2"
-            />
-          </span>
-          {titleAfter}
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...springAppear, delay: 0.16 }}
-          className="mt-5 max-w-xl text-center text-[16px] leading-relaxed text-white/85 sm:text-[18px]"
-        >
-          {t.hero.subtitle}
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...springAppear, delay: 0.24 }}
-          className="mt-8 flex flex-col items-center gap-3 sm:flex-row"
-        >
-          <Link
-            to="/login"
-            className="pressable inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-[16px] font-semibold text-brand-strong transition-transform hover:bg-white/90 sm:w-auto"
+    <section className="relative overflow-hidden">
+      <div className="ambient-glow" aria-hidden="true" />
+      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pt-16 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-10 lg:pt-24 lg:pb-28">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={springAppear}
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[12px] font-medium text-muted-foreground backdrop-blur"
           >
-            {t.hero.ctaPrimary}
-            <ArrowRight size={18} />
-          </Link>
-          <a
-            href="#como-funciona"
-            className="pressable inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 text-[16px] font-semibold text-white transition-colors hover:bg-white/20 sm:w-auto"
-          >
-            {t.hero.ctaSecondary}
-          </a>
-        </motion.div>
+            <span className="size-1.5 rounded-full bg-income" />
+            {t.hero.badge}
+          </motion.p>
 
-        <motion.ul
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ ...springAppear, delay: 0.32 }}
-          className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2"
-        >
-          {t.hero.trust.map((item) => (
-            <li
-              key={item}
-              className="flex items-center gap-1.5 text-[13px] font-medium text-white/75"
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springAppear, delay: 0.08 }}
+            className="mt-6 max-w-xl text-[44px] leading-[1.02] font-semibold tracking-[-0.045em] sm:text-[60px] lg:text-[68px]"
+          >
+            <span className="text-gradient">{titleBefore}</span>
+            <span className="text-gradient-brand whitespace-nowrap">{t.hero.titleAccent}</span>
+            <span className="text-gradient">{titleAfter}</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springAppear, delay: 0.16 }}
+            className="mt-6 max-w-lg text-[16px] leading-relaxed text-muted-foreground sm:text-[18px]"
+          >
+            {t.hero.subtitle}
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springAppear, delay: 0.24 }}
+            className="mt-9 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row"
+          >
+            <Link
+              to="/login"
+              className="pressable inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[15px] font-semibold text-background shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--foreground)_40%,transparent)] transition-opacity hover:opacity-90 sm:w-auto"
             >
-              <Check size={14} strokeWidth={3} className="text-white" />
-              {item}
-            </li>
-          ))}
-        </motion.ul>
+              {t.hero.ctaPrimary}
+              <ArrowRight size={18} />
+            </Link>
+            <a
+              href="#como-funciona"
+              className="pressable inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-6 text-[15px] font-semibold backdrop-blur transition-colors hover:bg-secondary sm:w-auto"
+            >
+              {t.hero.ctaSecondary}
+            </a>
+          </motion.div>
 
-        <div className="mt-12 w-full max-w-4xl lg:-mb-24">
-          <BrowserFrame caption={t.showcase.caption} />
+          <motion.ul
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ ...springAppear, delay: 0.32 }}
+            className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:justify-start"
+          >
+            {t.hero.trust.map((item) => (
+              <li key={item} className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+                <Check size={14} strokeWidth={3} className="text-income" />
+                {item}
+              </li>
+            ))}
+          </motion.ul>
         </div>
+
+        <ProductPreview label={t.showcase.caption} />
       </div>
     </section>
   )
@@ -262,7 +193,7 @@ function Hero() {
 
 function SectionKicker({ children }: { children: string }) {
   return (
-    <p className="text-[13px] font-semibold tracking-[0.12em] text-primary uppercase">
+    <p className="text-[12px] font-semibold tracking-[0.16em] text-primary uppercase">
       {children}
     </p>
   )
@@ -270,7 +201,7 @@ function SectionKicker({ children }: { children: string }) {
 
 function SectionTitle({ children }: { children: string }) {
   return (
-    <h2 className="mt-3 max-w-2xl text-[32px] leading-tight font-bold tracking-[-0.02em] sm:text-[40px]">
+    <h2 className="text-gradient mx-auto mt-3 max-w-2xl text-[32px] leading-[1.1] font-semibold tracking-[-0.035em] sm:text-[44px]">
       {children}
     </h2>
   )
@@ -311,7 +242,7 @@ function Features() {
   return (
     <section
       id="caracteristicas"
-      className="scroll-mt-20 bg-background pt-20 pb-24 lg:pt-32 lg:pb-32"
+      className="scroll-mt-20 border-t border-border/60 bg-background pt-20 pb-24 lg:pt-28 lg:pb-28"
     >
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         <SectionIntro
@@ -319,7 +250,7 @@ function Features() {
           title={t.features.title}
           subtitle={t.features.subtitle}
         />
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {t.features.items.map((item, i) => {
             const Icon = FEATURE_ICONS[i]
             return (
@@ -329,15 +260,16 @@ function Features() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.3 }}
                 transition={{ ...springAppear, delay: (i % 3) * 0.07 }}
-                className="group rounded-3xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className={`group card-sheen relative overflow-hidden rounded-[1.25rem] border border-border bg-card p-6 transition-colors hover:border-primary/30 ${i === 0 || i === 4 ? "lg:col-span-2" : ""}`}
               >
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Icon size={22} />
+                <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-primary/10 opacity-0 blur-2xl transition-opacity group-hover:opacity-100" />
+                <span className="relative flex size-10 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
+                  <Icon size={19} />
                 </span>
-                <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">
+                <h3 className="relative mt-5 text-[16px] font-semibold tracking-[-0.01em]">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">
+                <p className="relative mt-1.5 text-[14px] leading-relaxed text-muted-foreground">
                   {item.desc}
                 </p>
               </motion.article>
@@ -354,7 +286,7 @@ function HowItWorks() {
   return (
     <section
       id="como-funciona"
-      className="scroll-mt-20 border-t border-border bg-card/50 pb-24"
+      className="scroll-mt-20 border-t border-border/60 pb-24"
     >
       <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 lg:pt-24">
         <SectionIntro kicker={t.how.kicker} title={t.how.title} />
@@ -366,10 +298,10 @@ function HowItWorks() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ ...springAppear, delay: i * 0.08 }}
-              className="relative rounded-3xl border border-border bg-card p-6 shadow-sm"
+              className="card-sheen relative rounded-[1.25rem] border border-border bg-card p-6"
             >
-              <span className="tnum flex size-9 items-center justify-center rounded-full bg-primary text-[15px] font-bold text-primary-foreground">
-                {i + 1}
+              <span className="tnum text-gradient-brand text-[34px] leading-none font-semibold tracking-tight">
+                0{i + 1}
               </span>
               <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">
                 {step.title}
@@ -390,74 +322,57 @@ const PRIVACY_ICONS = [Server, ShieldCheck, Database]
 function Privacy() {
   const { t } = useLandingI18n()
   return (
-    <section
-      id="privacidad"
-      className="scroll-mt-20 bg-foreground text-background"
-    >
-      <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
+    <section id="privacidad" className="scroll-mt-20 border-t border-border/60">
+      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:py-28">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.4 }}
+          viewport={{ once: true, amount: 0.3 }}
           transition={springAppear}
+          className="card-sheen relative grid gap-10 overflow-hidden rounded-[1.75rem] border border-border bg-card p-6 sm:p-10 lg:grid-cols-2 lg:p-14"
         >
-          <p className="inline-flex items-center gap-2 rounded-full border border-background/20 bg-background/10 px-4 py-1.5 text-[13px] font-semibold text-background/80">
-            <ShieldCheck size={14} />
-            {t.privacy.kicker}
-          </p>
-          <h2 className="mt-5 max-w-md text-[32px] leading-tight font-bold tracking-[-0.02em] sm:text-[40px]">
-            {t.privacy.title}
-          </h2>
-          <p className="mt-4 max-w-md text-[16px] leading-relaxed text-background/70">
-            {t.privacy.subtitle}
-          </p>
-          <ul className="mt-8 flex flex-col gap-3">
-            {t.privacy.bullets.map((item, i) => {
-              const Icon = PRIVACY_ICONS[i]
-              return (
-                <li key={item} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-background/10">
-                    <Icon size={16} />
-                  </span>
-                  <span className="text-[14px] font-medium text-background/90">
-                    {item}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </motion.div>
+          <div aria-hidden="true" className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative">
+            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3.5 py-1.5 text-[12px] font-semibold text-muted-foreground">
+              <ShieldCheck size={14} className="text-income" />
+              {t.privacy.kicker}
+            </p>
+            <h2 className="text-gradient mt-5 max-w-md text-[32px] leading-[1.1] font-semibold tracking-[-0.035em] sm:text-[44px]">
+              {t.privacy.title}
+            </h2>
+            <p className="mt-4 max-w-md text-[16px] leading-relaxed text-muted-foreground">
+              {t.privacy.subtitle}
+            </p>
+            <ul className="mt-8 flex flex-col gap-3">
+              {t.privacy.bullets.map((item, i) => {
+                const Icon = PRIVACY_ICONS[i]
+                return (
+                  <li key={item} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary">
+                      <Icon size={15} />
+                    </span>
+                    <span className="pt-1 text-[14px] font-medium">{item}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.4 }}
-          transition={{ ...springAppear, delay: 0.1 }}
-          className="flex items-center"
-        >
-          <div className="w-full rounded-3xl border border-background/15 bg-background/5 p-6 backdrop-blur-sm sm:p-8">
-            <div className="flex items-center gap-3">
-              <BrandMark size={34} onBrand />
-              <div>
-                <p className="text-[17px] font-semibold">budget</p>
-                <p className="text-[13px] text-background/60">
-                  docker compose up -d
-                </p>
+          <div className="relative flex items-center">
+            <div className="dark w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] text-foreground shadow-2xl">
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="size-2.5 rounded-full bg-white/15" />
+                <span className="ml-3 text-[12px] text-muted-foreground">~/budget</span>
               </div>
-            </div>
-            <div className="mt-6 flex flex-col gap-2 font-mono text-[13px]">
-              <p className="flex items-center gap-2 text-background/50">
-                <Globe size={14} />
-                nginx · SPA · PWA
-              </p>
-              <p className="flex items-center gap-2 text-background/50">
-                <Database size={14} />
-                PostgreSQL · MinIO
-              </p>
-              <p className="flex items-center gap-2 text-background/50">
-                <Server size={14} />
-                FastAPI · JWT
-              </p>
+              <div className="space-y-2 p-5 font-mono text-[13px] leading-relaxed">
+                <p><span className="text-income">$</span> docker compose up -d</p>
+                <p className="flex items-center gap-2 text-muted-foreground"><Globe size={13} /> nginx · SPA · PWA <span className="ml-auto text-income">✓</span></p>
+                <p className="flex items-center gap-2 text-muted-foreground"><Server size={13} /> FastAPI · JWT <span className="ml-auto text-income">✓</span></p>
+                <p className="flex items-center gap-2 text-muted-foreground"><Database size={13} /> PostgreSQL · MinIO <span className="ml-auto text-income">✓</span></p>
+                <p className="pt-1 text-muted-foreground">budget listo en <span className="text-foreground">http://casa.local</span></p>
+              </div>
             </div>
           </div>
         </motion.div>
@@ -469,16 +384,15 @@ function Privacy() {
 function CtaBand() {
   const { t } = useLandingI18n()
   return (
-    <section className="border-t border-border bg-background pt-20 pb-28">
+    <section className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 sm:px-6">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.5 }}
         transition={springAppear}
-        className="relative mx-auto w-full max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-b from-brand to-brand-strong px-6 py-16 text-center text-white sm:px-12 lg:py-20"
+        className="hero-card px-6 py-16 text-center sm:px-12 lg:py-20"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(255,255,255,0.16),transparent)]" />
-        <h2 className="relative mx-auto max-w-xl text-[32px] leading-tight font-bold tracking-[-0.02em] sm:text-[40px]">
+        <h2 className="relative mx-auto max-w-xl text-[32px] leading-[1.1] font-semibold tracking-[-0.035em] sm:text-[44px]">
           {t.cta.title}
         </h2>
         <p className="relative mt-3 text-[16px] font-medium text-white/85">
@@ -486,7 +400,7 @@ function CtaBand() {
         </p>
         <Link
           to="/login"
-          className="pressable relative mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[16px] font-semibold text-brand-strong transition-colors hover:bg-white/90"
+          className="pressable relative mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-semibold text-[#0b1f52] transition-opacity hover:opacity-90"
         >
           {t.cta.button}
           <ArrowRight size={18} />
@@ -499,7 +413,7 @@ function CtaBand() {
 function Footer() {
   const { t } = useLandingI18n()
   return (
-    <footer className="border-t border-border bg-background pb-10">
+    <footer className="border-t border-border/60 pb-10">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 pt-10 sm:px-6">
         <BrandMark size={26} />
         <p className="text-center text-[13px] text-muted-foreground">
@@ -519,7 +433,7 @@ function Footer() {
             to="/privacy"
             className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            Privacidad
+            {t.nav.policy}
           </Link>
         </div>
         <p className="text-[12px] text-muted-foreground/70">
