@@ -116,6 +116,9 @@ export const es = {
     },
     lanNote:
       "Sin HTTPS no hay cámara en vivo ni instalación como app, y el tráfico no va cifrado. Úsalo solo en una red de confianza y no abras el puerto a internet.",
+    quickTitle: "Instalación rápida",
+    quickDesc: "Un asistente en la terminal pregunta lo necesario, genera las claves y arranca budget.",
+    manual: "O paso a paso:",
     copy: "Copiar",
     copied: "Copiado",
     guide: "Guía completa de despliegue",
@@ -273,6 +276,9 @@ export const en: Dict = {
     },
     lanNote:
       "Without HTTPS there is no live camera or app install, and traffic is not encrypted. Use it only on a network you trust and never open the port to the internet.",
+    quickTitle: "Quick install",
+    quickDesc: "A terminal wizard asks what it needs, generates the keys and starts budget.",
+    manual: "Or step by step:",
     copy: "Copy",
     copied: "Copied",
     guide: "Full deployment guide",

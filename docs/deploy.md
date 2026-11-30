@@ -24,6 +24,28 @@ browser ──HTTPS :443──▶ reverse proxy (bundled Traefik / Caddy / Dokpl
 Only the reverse proxy is reachable from the internet. The backend, Postgres
 and MinIO never are.
 
+## Quick install
+
+`scripts/install.sh` walks through the steps below interactively. It checks
+Docker and Compose, asks for the mode (domain with HTTPS, local network, or
+your own proxy), generates the secrets, writes `.env` (mode 600), runs the
+preflight, starts the stack and offers to schedule the nightly backups.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash
+# or, from a clone:
+scripts/install.sh
+```
+
+Without a clone it asks where to clone the repository (default `~/budget`).
+Running it again on a live install backs up `.env` (`.env.bak.<date>`) and
+keeps the existing passwords, so the database stays reachable. It never
+installs Docker, touches the firewall, or edits the crontab without asking.
+Forks can set `BUDGET_REPO_URL` and `BUDGET_REPO_BRANCH`.
+
+The rest of this guide is the manual path and the reference for what the
+installer does.
+
 ## 1. Configure `.env`
 
 ```bash

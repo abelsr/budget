@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Target,
+  Terminal,
   Users,
   Zap,
 } from "lucide-react"
@@ -387,6 +388,8 @@ function Privacy() {
 }
 
 const DEPLOY_GUIDE_URL = "https://github.com/abelsr/budget/blob/main/docs/deploy.md"
+const INSTALL_COMMAND =
+  "curl -fsSL https://raw.githubusercontent.com/abelsr/budget/main/scripts/install.sh | bash"
 
 /**
  * Comandos de cada paso del despliegue. Son iguales en ES y EN (código), así
@@ -476,7 +479,7 @@ function CopyButton({ text, label, doneLabel }: { text: string; label: string; d
     <button
       type="button"
       onClick={onCopy}
-      className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+      className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
     >
       {copied ? <Check size={13} className="text-income" /> : <Copy size={13} />}
       <span aria-live="polite">{copied ? doneLabel : label}</span>
@@ -515,7 +518,34 @@ function Deploy() {
       <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 lg:pt-24">
         <SectionIntro kicker={t.deploy.kicker} title={t.deploy.title} subtitle={t.deploy.subtitle} />
 
-        <div className="mt-8 flex justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={springAppear}
+          className="card-sheen mx-auto mt-10 max-w-4xl rounded-[1.25rem] border border-border bg-card p-4 sm:p-5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
+              <Terminal size={17} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold tracking-[-0.01em]">{t.deploy.quickTitle}</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{t.deploy.quickDesc}</p>
+            </div>
+          </div>
+          <div className="dark mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-[#0b0b0d] py-1.5 pr-1.5 pl-4 text-foreground">
+            <code className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[13px] whitespace-nowrap">
+              <span className="text-income select-none">$ </span>
+              {INSTALL_COMMAND}
+            </code>
+            <CopyButton text={INSTALL_COMMAND} label={t.deploy.copy} doneLabel={t.deploy.copied} />
+          </div>
+        </motion.div>
+
+        <p className="mt-12 text-center text-[13px] font-medium text-muted-foreground">{t.deploy.manual}</p>
+
+        <div className="mt-4 flex justify-center">
           <div role="group" aria-label={t.deploy.kicker} className="flex flex-col rounded-2xl bg-secondary p-1 sm:flex-row sm:rounded-full">
             {DEPLOY_MODES.map((value) => (
               <button
@@ -557,7 +587,7 @@ function Deploy() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
           transition={springAppear}
-          className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
+          className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-6"
         >
           <div role="tablist" aria-orientation="vertical" aria-label={t.deploy.kicker} className="flex flex-col gap-2">
             {t.deploy.steps[mode].map((step, i) => {
