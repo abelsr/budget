@@ -120,6 +120,25 @@ else
   pass "Frontend is only published on localhost ($frontend_publish)."
 fi
 
+profiles="$(value COMPOSE_PROFILES)"
+updater_token="$(value UPDATER_TOKEN)"
+if [[ ",$profiles," == *",updater,"* ]]; then
+  if [[ ${#updater_token} -lt 32 ]]; then
+    fail "The updater profile is on but UPDATER_TOKEN is missing or shorter than 32 characters (openssl rand -hex 32)."
+  else
+    pass "In-app updates enabled (UPDATER_TOKEN set)."
+  fi
+  budget_dir="$(value BUDGET_DIR)"
+  if [[ -z "$budget_dir" ]]; then
+    warn "BUDGET_DIR is not set; compose falls back to the directory you run it from. Set it to $PROJECT_ROOT."
+  elif [[ "$budget_dir" != /* || ! -f "$budget_dir/docker-compose.yml" ]]; then
+    fail "BUDGET_DIR must be the absolute path of this checkout ($PROJECT_ROOT)."
+  fi
+  warn "The updater container has the Docker socket (root-equivalent). Only the owner of the first household can trigger it."
+elif [[ -n "$updater_token" ]]; then
+  warn "UPDATER_TOKEN is set but the updater profile is off; add updater to COMPOSE_PROFILES to enable in-app updates."
+fi
+
 if [[ -z "$(value OPENROUTER_API_KEY)" ]]; then
   warn "OPENROUTER_API_KEY is empty: the receipt scanner will answer 501 (everything else works)."
 else

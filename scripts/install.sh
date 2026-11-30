@@ -243,6 +243,7 @@ locate_project() {
 handle_existing_env() {
   RECONFIGURE=1
   OLD_JWT=""; OLD_PG=""; OLD_MINIO_USER=""; OLD_MINIO_PASS=""; OLD_OPENROUTER=""
+  OLD_UPDATER_TOKEN=""; OLD_PROFILES=""
   if [[ -f .env ]]; then
     title "Existing configuration"
     local action=""
@@ -259,6 +260,8 @@ handle_existing_env() {
     OLD_MINIO_USER="$(env_get .env MINIO_ROOT_USER)"
     OLD_MINIO_PASS="$(env_get .env MINIO_ROOT_PASSWORD)"
     OLD_OPENROUTER="$(env_get .env OPENROUTER_API_KEY)"
+    OLD_UPDATER_TOKEN="$(env_get .env UPDATER_TOKEN)"
+    OLD_PROFILES="$(env_get .env COMPOSE_PROFILES)"
   fi
 }
 
@@ -327,6 +330,17 @@ ask_options() {
     OPENROUTER=""
   fi
 
+  say "In-app updates add an ${B}Actualizar${N} button in Ajustes → Servidor for the owner of the first household."
+  say "${D}They run a small container with access to the Docker socket, which is equivalent to root on this server.${N}"
+  local updates_default=n
+  [[ "$OLD_PROFILES" == *updater* ]] && updates_default=y
+  if confirm "Enable one-click updates from the app?" "$updates_default"; then
+    UPDATES=1
+    UPDATER_TOKEN="${OLD_UPDATER_TOKEN:-$(random_hex 32)}"
+  else
+    UPDATES=0
+  fi
+
   JWT="${OLD_JWT:-$(random_hex 32)}"
   PG="${OLD_PG:-}"
   if [[ -z "$PG" ]]; then
@@ -355,7 +369,7 @@ write_env() {
 
   # Start from the documented template, drop any active line we manage and
   # append our values at the end.
-  local managed='JWT_SECRET|POSTGRES_PASSWORD|MINIO_ROOT_USER|MINIO_ROOT_PASSWORD|OPENROUTER_API_KEY|COMPOSE_FILE|DOMAIN|ACME_EMAIL|LAN_PUBLISH|TRAEFIK_PUBLISH|FRONTEND_PUBLISH|SESSION_COOKIE_SECURE|CORS_ORIGINS'
+  local managed='JWT_SECRET|POSTGRES_PASSWORD|MINIO_ROOT_USER|MINIO_ROOT_PASSWORD|OPENROUTER_API_KEY|COMPOSE_FILE|COMPOSE_PROFILES|DOMAIN|ACME_EMAIL|LAN_PUBLISH|TRAEFIK_PUBLISH|FRONTEND_PUBLISH|SESSION_COOKIE_SECURE|CORS_ORIGINS|UPDATER_TOKEN|BUDGET_DIR'
   grep -Ev "^[[:space:]]*($managed)=" .env.example >"$tmp"
   {
     printf '\n# ---------------------------------------------------------------------------\n'
@@ -366,6 +380,15 @@ write_env() {
     printf 'MINIO_ROOT_USER=%s\n' "$MINIO_USER"
     printf 'MINIO_ROOT_PASSWORD=%s\n' "$MINIO_PASS"
     printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER"
+    # Keep other profiles (e.g. monitoring) and toggle only "updater".
+    local profiles
+    profiles="$(printf '%s' "$OLD_PROFILES" | tr ',' '\n' | grep -v -x -e updater -e '' | paste -sd, - || true)"
+    if [[ "$UPDATES" == 1 ]]; then
+      profiles="${profiles:+$profiles,}updater"
+      printf 'UPDATER_TOKEN=%s\n' "$UPDATER_TOKEN"
+      printf 'BUDGET_DIR=%s\n' "$PROJECT_ROOT"
+    fi
+    [[ -n "$profiles" ]] && printf 'COMPOSE_PROFILES=%s\n' "$profiles"
     case "$MODE" in
       1)
         printf 'COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml\n'
@@ -399,6 +422,7 @@ summary() {
   esac
   say "  Directory:   $PROJECT_ROOT"
   say "  AI scanner:  $([[ -n "$OPENROUTER" ]] && echo enabled || echo disabled)"
+  say "  App updates: $([[ "$UPDATES" == 1 ]] && echo "enabled (Ajustes → Servidor)" || echo disabled)"
 }
 
 # Sets STARTED=1 when the stack is up. Not called from an `if`: bash disables
@@ -451,7 +475,10 @@ finish() {
   say "  docker compose ps                          status"
   say "  docker compose logs -f backend             logs"
   say "  scripts/install.sh                         change the configuration"
-  say "  git pull && docker compose up -d --build   update"
+  if [[ "${UPDATES:-0}" == 1 ]]; then
+    say "  Ajustes → Servidor → Actualizar             update (from the app)"
+  fi
+  say "  git pull && docker compose up -d --build   update (by hand)"
 }
 
 main() {
@@ -469,6 +496,7 @@ main() {
     write_env
   else
     MODE=2; URL="(the address configured in .env)"
+    [[ "$(env_get .env COMPOSE_PROFILES)" == *updater* ]] && UPDATES=1
     local origin
     origin="$(env_get .env CORS_ORIGINS | grep -oE 'https://[^"]+' | head -n 1 || true)"
     [[ -n "$origin" ]] && URL="$origin"

@@ -31,6 +31,7 @@ export const keys = {
     ["instalment-plans", "by-transaction", transactionId] as const,
   instalmentPlan: (id: string) => ["instalment-plans", id] as const,
   reconciliation: (accountId: string, id: string) => ["accounts", accountId, "reconciliations", id] as const,
+  systemUpdate: ["system", "update"] as const,
 }
 
 /**
