@@ -35,6 +35,9 @@ transactions.
   savings, shared with the household or personal.
 - **Reports:** any date range, by month and by category, exportable to CSV,
   XLSX, DOCX and PDF. **Savings goals** with progress.
+- **MCP server with OAuth:** connect Claude or any MCP client and ask about
+  your spending, budgets and goals, or log expenses by chat
+  ([docs/mcp.md](docs/mcp.md)).
 - **Guided onboarding** when creating the household, plus light/dark mode.
 
 ## Screenshots
@@ -339,6 +342,7 @@ monitor such as Better Stack against the public HTTPS `/health` endpoint.
 ## Documentation
 
 - **[docs/deploy.md](docs/deploy.md)** — production deployment, operations and pre-launch checklist.
+- **[docs/mcp.md](docs/mcp.md)** — connect Claude and other assistants through the MCP server.
 - **[docs/plan.md](docs/plan.md)** — product and architecture decisions, current status.
 - **[docs/roadmap/](docs/roadmap/README.md)** — one file per pending item with scope, design, and acceptance criteria.
 - **[backend/README.md](backend/README.md)** — endpoints, migration workflow, and structure.

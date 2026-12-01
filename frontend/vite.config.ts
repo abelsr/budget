@@ -32,7 +32,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//],
+        // Backend routes the browser navigates to (OAuth authorize for MCP
+        // clients) must reach the server, not the cached SPA shell.
+        navigateFallbackDenylist: [/^\/api\//, /^\/oauth\//, /^\/mcp(\/|$)/, /^\/\.well-known\//],
       },
     }),
   ],
@@ -65,6 +67,13 @@ export default defineConfig({
         target: process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:8000",
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ""),
+      },
+      // MCP server + OAuth live at the site root (docs/mcp.md). Keep the Host
+      // header so the backend builds URLs that point back at the dev server.
+      "^/(mcp(/|$)|oauth/|\\.well-known/oauth-)": {
+        target: process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:8000",
+        changeOrigin: false,
+        xfwd: true,
       },
     },
   },

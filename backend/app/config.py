@@ -78,6 +78,15 @@ class Settings(BaseSettings):
     updater_url: str = "http://updater:8080"
     updater_token: str | None = None
 
+    # MCP server + OAuth (docs/mcp.md). PUBLIC_URL is the address people use
+    # to open the app (https://budget.example.com); without it the URLs in the
+    # OAuth metadata are derived from each request (Host + X-Forwarded-Proto).
+    public_url: str | None = None
+    oauth_access_token_minutes: int = Field(default=60, gt=0)
+    oauth_refresh_token_days: int = Field(default=30, gt=0)
+    oauth_register_limit: int = Field(default=20, gt=0)
+    oauth_register_window_seconds: int = Field(default=3600, gt=0)
+
     @model_validator(mode="after")
     def _refuse_weak_secrets_in_production(self) -> "Settings":
         """Fail fast: a known/default secret must never guard real sessions.

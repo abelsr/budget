@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "rea
 import { MotionConfig } from "motion/react"
 
 import { useAuth } from "@/lib/auth"
+import { safeNext } from "@/lib/next-path"
 import { LandingI18nProvider } from "@/lib/landing-i18n"
 import { AppShell } from "@/components/layout/AppShell"
 
@@ -23,6 +24,7 @@ const PrivacyPage = lazy(() => import("@/pages/PrivacyPage").then((m) => ({ defa
 const ImportPage = lazy(() => import("@/pages/ImportPage").then((m) => ({ default: m.ImportPage })))
 const MerchantRulesPage = lazy(() => import("@/pages/MerchantRulesPage").then((m) => ({ default: m.MerchantRulesPage })))
 const BudgetsPage = lazy(() => import("@/pages/BudgetsPage").then((m) => ({ default: m.BudgetsPage })))
+const AuthorizePage = lazy(() => import("@/pages/AuthorizePage").then((m) => ({ default: m.AuthorizePage })))
 const GoalsPage = lazy(() => import("@/pages/GoalsPage").then((m) => ({ default: m.GoalsPage })))
 
 function PageFallback() {
@@ -62,10 +64,11 @@ function RequireAuth() {
 /** Si ya hay sesión, /login no tiene sentido. */
 function RedirectIfAuthed({ children }: { children: React.ReactNode }) {
   const { session, isLoading } = useAuth()
+  const location = useLocation()
   if (isLoading) {
     return <div className="min-h-dvh" aria-label="Cargando" />
   }
-  if (session) return <Navigate to={APP_ROOT} replace />
+  if (session) return <Navigate to={safeNext(new URLSearchParams(location.search).get("next")) ?? APP_ROOT} replace />
   return children
 }
 
@@ -95,6 +98,8 @@ function App() {
             }
           />
           <Route path="/privacy" element={<PrivacyPage />} />
+          {/* Consentimiento OAuth de clientes MCP; maneja su propio login. */}
+          <Route path="/authorize" element={<AuthorizePage />} />
           <Route element={<RequireAuth />}>
             {/* Fuera del AppShell: el wizard ocupa la pantalla completa */}
             <Route path="onboarding" element={<OnboardingPage />} />

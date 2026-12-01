@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 from time import perf_counter
 from uuid import uuid4
 
@@ -20,6 +21,7 @@ from app.api.routes import (
     imports,
     instalment_plans,
     merchant_rules,
+    oauth,
     reconciliations,
     recurring,
     reports,
@@ -31,6 +33,7 @@ from app.api.routes import (
 from app.config import settings
 from app.database import get_db
 from app.logging import configure_logging
+from app.mcp_server import transport as mcp_transport
 
 # El esquema lo gestiona Alembic: `python -m app.db_bootstrap` (lo corre el
 # entrypoint del contenedor) o `uv run alembic upgrade head` en local. Los
@@ -48,7 +51,15 @@ def log_startup_warnings(config=settings) -> None:
 
 log_startup_warnings()
 
-app = FastAPI(title="Finanzas Familiares API", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    async with mcp_transport.lifespan():
+        yield
+
+
+app = FastAPI(title="Finanzas Familiares API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -78,8 +89,11 @@ for module in (
     reconciliations,
     instalment_plans,
     system,
+    oauth,
 ):
     app.include_router(module.router)
+
+mcp_transport.install(app)
 
 
 @app.middleware("http")
