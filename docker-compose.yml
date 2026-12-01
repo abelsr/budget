@@ -97,6 +97,8 @@ services:
       # de Ajustes las muestra como desactivadas.
       UPDATER_URL: http://updater:8080
       UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      # Servidor MCP (docs/mcp.md). Vacío: las URLs de OAuth salen del Host.
+      PUBLIC_URL: ${PUBLIC_URL:-}
     depends_on:
       db:
         condition: service_healthy

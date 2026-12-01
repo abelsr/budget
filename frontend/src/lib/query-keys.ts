@@ -32,6 +32,7 @@ export const keys = {
   instalmentPlan: (id: string) => ["instalment-plans", id] as const,
   reconciliation: (accountId: string, id: string) => ["accounts", accountId, "reconciliations", id] as const,
   systemUpdate: ["system", "update"] as const,
+  mcpConnections: ["oauth", "connections"] as const,
 }
 
 /**

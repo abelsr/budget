@@ -18,6 +18,7 @@ from app.models import (
     TransactionEditEvent,
     TransferGroup,
 )
+from app.services import oauth
 from app.services.storage import delete_attachment
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,11 @@ def maybe_purge(db: Session) -> int:
         return 0
     _last_purge_day = today
     cutoff = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
+    try:
+        oauth.purge_expired(db)
+    except Exception:
+        db.rollback()
+        logger.exception("OAuth token purge failed; skipping")
     try:
         rows = db.scalars(select(Transaction).where(Transaction.deleted_at < cutoff)).all()
         purged = 0

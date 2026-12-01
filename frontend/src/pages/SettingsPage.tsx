@@ -21,6 +21,7 @@ import { motion } from "motion/react"
 import { HouseholdMembersSheet } from "@/components/HouseholdMembersSheet"
 import { ProfileAvatar } from "@/components/ProfileAvatar"
 import { ProfileSettingsSheet } from "@/components/ProfileSettingsSheet"
+import { McpConnectionsSection } from "@/components/McpConnectionsSection"
 import { ServerUpdateSection } from "@/components/ServerUpdateSection"
 import { useAuth } from "@/lib/auth"
 import { useHousehold, useMembers } from "@/lib/queries"
@@ -112,6 +113,8 @@ export function SettingsPage() {
             <Row icon={<PiggyBank size={16} />} label="Metas de ahorro" to="/app/metas" />
             <Row icon={<FileUp size={16} />} label="Importar movimientos" to="/app/importar" last />
           </Section>
+
+          <McpConnectionsSection />
 
           <ServerUpdateSection />
         </div>

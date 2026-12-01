@@ -258,6 +258,7 @@ def test_refresh_reads_token_from_cookie_when_no_body(client):
         old_jti = data["tokenIdentifier"]
     later = "2026-08-15 12:20:00"
     with freeze_time(later, tz_offset=0):
+        client.cookies.clear()  # the jar also holds the cookie the server set
         client.cookies.set(settings.session_cookie_name, token)
         resp = client.post("/auth/refresh")  # sin body
         assert resp.status_code == 200
@@ -265,9 +266,11 @@ def test_refresh_reads_token_from_cookie_when_no_body(client):
         assert new["tokenIdentifier"] != old_jti
         assert "ff_token=" in _set_cookie_header(resp)
         # La cookie renovada (el token nuevo en la respuesta) autenticas.
+        client.cookies.clear()  # the jar also holds the cookie the server set
         client.cookies.set(settings.session_cookie_name, new["accessToken"])
         assert client.get("/auth/me").status_code == 200
         # El token viejo quedó rotado: ya no sirve.
+        client.cookies.clear()  # the jar also holds the cookie the server set
         client.cookies.set(settings.session_cookie_name, token)
         assert client.get("/auth/me").status_code == 401
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RefreshToken, User
+from app.services.oauth import revoke_user_grants
 
 password_hash = PasswordHash.recommended()
 
@@ -93,8 +94,10 @@ def validate_token_row(db: Session, jti: str | None, *, allow_expired: bool) -> 
 def revoke_user_refresh_tokens(db: Session, user_id: str) -> int:
     """Revokes every outstanding token of a user (password change / removal).
 
-    Returns the number of rows revoked. Already-revoked rows are untouched.
+    Also disconnects the user's OAuth clients (MCP connections). Returns the
+    number of session rows revoked. Already-revoked rows are untouched.
     """
+    revoke_user_grants(db, user_id)
     result = db.execute(
         update(RefreshToken)
         .where(

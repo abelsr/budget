@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ApiError } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
+import { safeNext } from "@/lib/next-path"
 import { springAppear, springIndicator } from "@/lib/springs"
 import { CARD } from "@/components/ui/surface"
 
@@ -51,7 +52,7 @@ export function LoginPage() {
       } else {
         await register(email, password, name, householdName)
       }
-      navigate("/app", { replace: true })
+      navigate(safeNext(searchParams.get("next")) ?? "/app", { replace: true })
     } catch (err) {
       setError(
         err instanceof ApiError
